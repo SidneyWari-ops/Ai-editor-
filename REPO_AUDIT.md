@@ -40,9 +40,9 @@ The repository has real reusable components and a meaningful editing knowledge b
 - `ai-editor-knowledge-base.md` includes precise algorithm and monetization claims that are not substantiated within the document. The index flags them as hypotheses pending primary-source verification.
 
 ### P2 — Improve delivery QA
-A future QA stage should inspect:
+The first technical QA stage is now implemented in `media_qa.py`. It inspects:
 - container/codec, dimensions, frame rate, duration, and file integrity;
-- audio stream presence, integrated loudness, true peak, clipping, and silence;
+- audio stream presence and long silence segments; integrated loudness, true peak, and clipping analysis remain future work;
 - caption/title bounds against platform safe areas;
 - missing media/assets and render failures;
 - human review checkpoints for story clarity, timing, and visual/audio collisions.
@@ -72,9 +72,9 @@ Keep source footage and private deliverables outside the repository or in ignore
 2. Add ignore rules and a truthful README (completed in this branch).
 3. Inventory imports and external binaries; add a first-pass requirements manifest (completed; pinning and clean-install validation remain).
 4. Fix root path assumptions in the clip finder, auto-reframe, SFX generator, and meme FX tool (completed; runtime verification remains).
-5. Add smoke tests and run them locally (tests added; execution remains outstanding).
+5. Add smoke tests and run them locally (tests added, including media-QA tests; CI execution remains outstanding).
 6. Consolidate overlapping knowledge with a source map and claim validation (index and compatibility pointer added; claim-by-claim external verification remains).
-7. Add an orchestrator and automated technical QA.
+7. Add an orchestrator after CLI contracts are documented (still pending); add loudness/true-peak and caption-safe-area QA on top of the initial `media_qa.py` checks (partially completed).
 8. Test on representative footage and compare outputs before proposing a merge.
 
 ## Acceptance criteria
