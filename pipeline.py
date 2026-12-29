@@ -49,7 +49,7 @@ def require_tools(discover: bool = False) -> None:
     missing = [name for name in ("ffmpeg", "ffprobe") if shutil.which(name) is None]
     if missing:
         raise PipelineError("Missing required executable(s) on PATH: " + ", ".join(missing))
-    required = ["auto_reframe.py", "hook_title.py", "premium_captions.py", "meme_fx.py", "media_qa.py"]
+    required = ["auto_reframe.py", "hook_title.py", "premium_captions.py", "meme_fx.py", "media_qa.py", "editorial_qa.py"]
     if discover:
         required.append("clip_finder.py")
     absent = [name for name in required if not (ROOT / name).is_file()]
@@ -147,7 +147,17 @@ def process_clip(clip: Path, output_dir: Path, report: Path | None, args, dry_ru
         cmd.append("--allow-no-audio")
     run_step(f"Final technical QA {clip.name}", cmd, dry_run)
     steps.append({"stage": "qa", "input": str(current), "report": str(qa_json)})
-    return {"source": str(clip), "final": str(current), "steps": steps, "qa_report": str(qa_json)}
+
+    editorial_json = output_dir / f"{stem}_editorial_qa.json"
+    editorial_cmd = [sys.executable, str(ROOT / "editorial_qa.py"), str(current), "--json", str(editorial_json)]
+    if words_file and words_file.is_file():
+        editorial_cmd += ["--captions", str(words_file)]
+    if args.scan_events:
+        editorial_cmd.append("--scan-audio")
+    run_step(f"Editorial timing QA {clip.name}", editorial_cmd, dry_run)
+    steps.append({"stage": "editorial_qa", "report": str(editorial_json)})
+    return {"source": str(clip), "final": str(current), "steps": steps,
+            "qa_report": str(qa_json), "editorial_qa_report": str(editorial_json)}
 
 
 def probe_duration(path: Path) -> float:
@@ -181,8 +191,8 @@ def main() -> int:
         ap.error(f"input video not found: {source}")
     if args.hook_text and args.discover:
         ap.error("--hook-text is for a single clip; discovery titles come from the clip_finder report")
-    if args.layout == "split" and not args.discover and args.split <= 0.1:
-        ap.error("--split must be greater than 0.1")
+    if args.layout == "split" and not 0.1 < args.split < 0.9:
+        ap.error("--split must be between 0.1 and 0.9")
     try:
         require_tools(args.discover)
         work = args.out.resolve()
