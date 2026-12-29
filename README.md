@@ -67,7 +67,9 @@ Do not hard-code credentials or commit real API keys.
 For a selected clip, the pipeline reframes it, optionally adds a hook title, burns in any matching word-timed captions and effect cues, then runs technical QA plus deterministic editorial timing QA:
 
 ```powershell
-py -3.12 pipeline.py "RAW/clip.mp4" --hook-text "HE THOUGHT HE WON"\n# Resume completed, unchanged stages after an interruption\npy -3.12 pipeline.py "RAW/clip.mp4" --hook-text "HE THOUGHT HE WON" --resume
+py -3.12 pipeline.py "RAW/clip.mp4" --hook-text "HE THOUGHT HE WON"
+# Resume completed, unchanged stages after an interruption
+py -3.12 pipeline.py "RAW/clip.mp4" --hook-text "HE THOUGHT HE WON" --resume
 ```
 
 To discover moments from a long source with Gemini first (requires `GEMINI_API_KEY`):
