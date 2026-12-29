@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+
+# Generated media and working files
+RAW/
+Done/
+outputs/
+output/
+temp/
+tmp/
+_proxy/
+*.path.json
+*_frame_*.png
+*_zoompick_*.html
+*_zoompick_*.png
+
+# Local models and large downloads
+assets/models/
+models/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

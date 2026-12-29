@@ -1,2 +1,104 @@
-# Trabalho
-Every data I produce that goes into their respective folder
+# AI Editor
+
+A local-first toolkit for turning long-form creator and gaming footage into short-form edits. It includes standalone Python/FFmpeg tools plus `pipeline.py`, which composes the existing CLIs into a repeatable editing workflow.
+
+> Status: the first CLI orchestrator and technical export QA are implemented. End-to-end media validation on representative footage is still required.
+
+## Components
+
+- `clip_finder.py` — scans a source video in overlapping windows, asks a Gemini model to score potential moments, caches verdicts, and cuts selected clips with FFmpeg.
+- `auto_reframe.py` — detects faces and generates a vertical crop path / reframed video.
+- `premium_captions.py` — renders styled caption overlays.
+- `hook_title.py` — adds hook/title overlays.
+- `zoom_box.py` — creates timed punch-in zooms from selected source-frame coordinates.
+- `meme_fx.py` — applies cue-based visual effects, overlays, and sound effects.
+- `make_sfx.py` — creates or processes sound-effect assets.
+- `media_qa.py` — checks exported video metadata and optionally scans for black frames, silence, integrated loudness (LUFS), and true peak (dBTP).
+- `editorial_qa.py` — checks word-caption cue timing/coverage and optionally measures leading silence; it does not claim to judge semantic hook/payoff quality.
+- `pipeline.py` — orchestrates clip discovery (optional), reframing, hook titles, optional captions/effects, and final technical QA.
+
+Markdown files document editing patterns, clip selection, UGC ad reconstruction, platform research, and channel workflows. These are working references, not all validated production standards. Check dates and evidence before treating platform or growth claims as current facts.
+
+## Current layout and requirements
+
+Most scripts, docs, and audio assets currently live at the repository root. Scripts currently live at the repository root; run them from the repository root or use absolute paths.
+
+Windows is the primary documented environment. The setup scripts reference Python 3.12. FFmpeg and FFprobe must be installed and available on `PATH`. Dependencies vary by tool; a consolidated, tested dependency manifest is still pending. The clip finder requires `GEMINI_API_KEY`. Auto-reframe requires OpenCV and NumPy; YuNet model support is optional and requires its model file.
+
+## Quick start
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+Install the Python dependencies (the list is shared across the current tools; FFmpeg/FFprobe remain external system dependencies):
+
+```powershell
+py -3.12 -m pip install -r requirements.txt
+```
+
+Run the unit tests (the test modules use standard-library mocks and do not need a Gemini key):
+
+```powershell
+py -3.12 -m unittest discover -s tests -v
+```
+
+Then inspect a tool's options:
+
+```powershell
+py -3.12 clip_finder.py --help
+py -3.12 auto_reframe.py --help
+py -3.12 premium_captions.py --help
+py -3.12 media_qa.py --help
+py -3.12 pipeline.py --help
+```
+
+For Gemini, set the key for the current PowerShell session:
+
+```powershell
+$env:GEMINI_API_KEY = "YOUR_KEY"
+```
+
+Do not hard-code credentials or commit real API keys.
+
+## One-command pipeline
+
+For a selected clip, the pipeline reframes it, optionally adds a hook title, burns in any matching word-timed captions and effect cues, then runs technical QA plus deterministic editorial timing QA:
+
+```powershell
+py -3.12 pipeline.py "RAW/clip.mp4" --hook-text "HE THOUGHT HE WON"
+```
+
+To discover moments from a long source with Gemini first (requires `GEMINI_API_KEY`):
+
+```powershell
+py -3.12 pipeline.py "RAW/stream.mp4" --discover --finder-args --top 3 --min-score 8
+```
+
+Optional per-clip data is matched by filename stem. For a clip named `clip_01_funny_8_00h00m20s.mp4`, put its word-timing JSON at `edit_data/captions/clip_01_funny_8_00h00m20s.json` and its effects cue JSON at `edit_data/effects/clip_01_funny_8_00h00m20s.json`. See `examples/captions.example.json` and `examples/effects.example.json` for the expected formats. The pipeline never fabricates a transcript; absent optional files cause those stages to be skipped.
+
+`--dry-run` prints the command plan without executing the editing tools. With `--discover`, it can only show the discovery command because the downstream clip list does not exist until discovery runs. Outputs and a `pipeline_manifest.json` are written under `Done/pipeline` by default. Inspect every final export manually before publishing.
+
+## Suggested manual workflow
+
+1. Review source footage and identify candidate moments.
+2. Run clip selection and inspect the cuts manually.
+3. Reframe selected clips to 9:16.
+4. Add captions, hook/title treatment, and purposeful effects.
+5. Mix original audio, voiceover, music, and SFX deliberately.
+6. Run `media_qa.py` on the export, then inspect the final video on a phone before publishing.
+
+Standalone CLIs remain available; `pipeline.py` is an orchestration layer, not a replacement for them.
+
+## Quality and safety
+
+- Keep source media separate from generated output; never overwrite originals.
+- Treat model-generated clip scores and captions as suggestions, not final editorial decisions.
+- Run `media_qa.py` for a repeatable technical check of dimensions, frame rate, audio presence, duration, and file integrity. Use `--scan-events` to flag long black frames and silence and report measured integrated loudness (LUFS) and true peak (dBTP). These checks do not assess semantic editorial quality or prove that the audio mix is good. `editorial_qa.py` can flag malformed/overlapping/late caption cues, large caption gaps, and (when `--scan-events` is enabled) excessive leading silence. It cannot verify that captions match speech or that a hook/payoff is compelling.
+- Loudness normalization alone does not prove a mix is clean or captions are platform-safe.
+- Store credentials in environment variables or a local secrets manager, never in source files.
+
+## Development
+
+See [REPO_AUDIT.md](REPO_AUDIT.md) for the first-pass architecture and risk audit. Next milestones: validate on representative Windows footage and calibrate semantic hook/pacing/payoff review against human ratings.

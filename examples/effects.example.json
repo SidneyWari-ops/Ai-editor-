@@ -1,0 +1,15 @@
+[
+  {
+    "type": "preset",
+    "t": 1.25,
+    "name": "whoosh"
+  },
+  {
+    "type": "text",
+    "t": 4.2,
+    "dur": 1.1,
+    "text": "WHAT JUST HAPPENED?",
+    "pos": "top",
+    "size": 0.1
+  }
+]

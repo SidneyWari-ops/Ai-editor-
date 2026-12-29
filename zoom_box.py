@@ -3,10 +3,10 @@ Draw-a-box zoom: drag a box over a frame, and the video smoothly punches in on t
 then eases back out. Free and local (ffmpeg only).
 
 1) Pick the box (opens a page in your browser with the frame; drag a box, then copy the line it shows):
-    py -3.12 tools/zoom_box.py pick "Done/clip.mp4" --at 12.5
+    py -3.12 zoom_box.py pick "Done/clip.mp4" --at 12.5
 
 2) Apply one or more zooms (start,end,x,y,w,h in seconds and source pixels):
-    py -3.12 tools/zoom_box.py apply "Done/clip.mp4" --zoom 12.5,15,300,500,400,700 --zoom 20,22,0,0,540,960
+    py -3.12 zoom_box.py apply "Done/clip.mp4" --zoom 12.5,15,300,500,400,700 --zoom 20,22,0,0,540,960
     options: --ease 0.35 (seconds to zoom in/out)  --max 3 (max zoom)  --out path
 
 Claude can also choose the box itself by looking at a frame (zoom_box.py frame clip.mp4 --at 12.5).
@@ -51,7 +51,7 @@ onmousemove=ev=>{if(!p)return;const[x,y]=xy(ev);const l=Math.min(x,p[0]),t=Math.
  Object.assign(b.style,{display:'block',left:l+'px',top:t+'px',width:Math.abs(x-p[0])+'px',height:Math.abs(y-p[1])+'px'});
  const k=W/p[2].width;box=[l*k,t*k,Math.abs(x-p[0])*k,Math.abs(y-p[1])*k].map(Math.round)};
 function line(){if(!box)return;const s=document.getElementById('s').value,e=document.getElementById('e').value;
- c.textContent='py -3.12 tools/zoom_box.py apply "__SRC__" --zoom '+[s,e,...box].join(',');
+ c.textContent='py -3.12 zoom_box.py apply "__SRC__" --zoom '+[s,e,...box].join(',');
  navigator.clipboard&&navigator.clipboard.writeText(c.textContent).catch(()=>{})}
 onmouseup=()=>{if(p){p=null;line()}};document.querySelectorAll('input').forEach(i=>i.oninput=line);
 </script>"""

@@ -8,11 +8,11 @@ Setup (once):
     set GEMINI_API_KEY=...           (PowerShell: $env:GEMINI_API_KEY="...")
 
 Run:
-    py -3.12 tools/clip_finder.py "RAW/my_stream.mp4"
-    py -3.12 tools/clip_finder.py "RAW/my_stream.mp4" --window 30 --min-conf 0.7
-    py -3.12 tools/clip_finder.py "RAW/my_stream.mp4" --estimate      (count calls, no API use)
-    py -3.12 tools/clip_finder.py "RAW/my_stream.mp4" --types funny,rage --min-score 8
-    py -3.12 tools/clip_finder.py "RAW/my_stream.mp4" --recut            (re-cut from the cache, no API use)
+    py -3.12 clip_finder.py "RAW/my_stream.mp4"
+    py -3.12 clip_finder.py "RAW/my_stream.mp4" --window 30 --min-conf 0.7
+    py -3.12 clip_finder.py "RAW/my_stream.mp4" --estimate      (count calls, no API use)
+    py -3.12 clip_finder.py "RAW/my_stream.mp4" --types funny,rage --min-score 8
+    py -3.12 clip_finder.py "RAW/my_stream.mp4" --recut            (re-cut from the cache, no API use)
 
 Each window gets a moment type (funny, rage, hype, hot_take, clip_farming, roast, fail, clutch,
 drama, wholesome, other) and a 0-10 score. Clips are ranked by score and named
@@ -27,8 +27,8 @@ import sys
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_RUBRIC = Path(__file__).resolve().parent / "clip_rubric.md"
+ROOT = Path(__file__).resolve().parent
+DEFAULT_RUBRIC = ROOT / "clip_rubric.md"
 MOMENT_TYPES = ["funny", "rage", "hype", "hot_take", "clip_farming", "roast", "fail", "clutch",
                 "drama", "wholesome", "other"]
 
@@ -306,7 +306,7 @@ def main():
         "windows": len(wins), "yes_windows": len(hits), "clips": spans,
     }, indent=2), encoding="utf-8")
     print(f"\nDone -> {out}")
-    print("Next: tools/auto_reframe.py (vertical), then tools/hook_title.py <clip> --report "
+    print("Next: auto_reframe.py (vertical), then hook_title.py <clip> --report "
           f"{out / 'report.json'} to burn each clip's caption_idea in as a hook title.")
 
 
