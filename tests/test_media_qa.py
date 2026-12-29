@@ -11,7 +11,7 @@ class MediaQaTests(unittest.TestCase):
     def args(self, **overrides):
         values = dict(
             min_width=1080, min_height=1920, min_duration=5, max_duration=180,
-            allow_nonvertical=False, allow_no_audio=False, scan_events=False,
+            allow_nonvertical=False, allow_no_audio=False, scan_events=False, scan_audio_levels=False,
             black_min=0.5, silence_min=1.0,
         )
         values.update(overrides)
