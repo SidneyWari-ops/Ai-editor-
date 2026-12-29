@@ -3,8 +3,8 @@
 Run it AFTER auto_reframe.py (the title is placed for the final frame; a later crop would cut it):
   clip_finder.py -> auto_reframe.py -> hook_title.py -> captions
 
-  python tools/hook_title.py clip.mp4 --text "He quit his job for this"
-  python tools/hook_title.py Done/clip_01_*_vertical.mp4 --report Done/report.json      title = the judge's caption_idea
+  python hook_title.py clip.mp4 --text "He quit his job for this"
+  python hook_title.py Done/clip_01_*_vertical.mp4 --report Done/report.json      title = the judge's caption_idea
   ... --dur 3.5        seconds on screen (default 3)
   ... --accent quit    this word gets a yellow highlight (default: none; "auto" = the longest word)
   ... --style outline  white text with a black outline instead of the white pill
