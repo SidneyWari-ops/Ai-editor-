@@ -106,6 +106,17 @@ class PipelineTests(unittest.TestCase):
             self.assertFalse(reused)
             self.assertEqual(state["stages"]["render"]["status"], "completed")
 
+    def test_transcribe_tool_is_required_when_enabled(self):
+        pipeline.require_tools(check_ffmpeg=False, transcribe=True)
+
+    def test_transcribe_requires_captions_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "clip.mp4"
+            source.write_bytes(b"fake")
+            with patch("sys.argv", ["pipeline.py", str(source), "--transcribe"]):
+                with self.assertRaises(SystemExit):
+                    pipeline.main()
+
 
 if __name__ == "__main__":
     unittest.main()
