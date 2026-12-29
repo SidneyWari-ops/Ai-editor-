@@ -21,6 +21,15 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(report.name, "report.json")
         self.assertEqual(report.parent.name, "stream")
 
+    def test_dry_run_does_not_require_ffmpeg_or_ffprobe(self):
+        with patch.object(pipeline.shutil, "which", return_value=None):
+            pipeline.require_tools(check_ffmpeg=False)
+
+    def test_normal_run_requires_ffmpeg_and_ffprobe(self):
+        with patch.object(pipeline.shutil, "which", return_value=None):
+            with self.assertRaises(pipeline.PipelineError):
+                pipeline.require_tools(check_ffmpeg=True)
+
     def test_pipeline_rejects_missing_input(self):
         with patch("sys.argv", ["pipeline.py", "missing.mp4"]):
             with self.assertRaises(SystemExit):
