@@ -51,16 +51,21 @@ def run_step(label: str, command: list[str], dry_run: bool = False) -> None:
 
 
 def run_stage(label: str, command: list[str], output: Path, inputs: list[Path],
-              state: dict, state_path: Path, resume: bool, dry_run: bool = False,\n              extra_outputs: list[Path] | None = None) -> bool:
+              state: dict, state_path: Path, resume: bool, dry_run: bool = False,
+              extra_outputs: list[Path] | None = None) -> bool:
     """Run one stage, or reuse its output only when command and input signatures still match."""
     fingerprint = stage_fingerprint(command, inputs)
     stages = state.setdefault("stages", {})
     previous = stages.get(label, {})
+    extra_outputs = extra_outputs or []
+    extra_signatures = {str(path): file_signature(path) for path in extra_outputs}
     reusable = (
         resume and previous.get("status") == "completed"
         and previous.get("fingerprint") == fingerprint
         and output.is_file() and output.stat().st_size > 0
         and previous.get("output_signature") == file_signature(output)
+        and previous.get("extra_output_signatures", {}) == extra_signatures
+        and all(path.is_file() and path.stat().st_size > 0 for path in extra_outputs)
     )
     print(f"\n== {label} ==")
     print(subprocess.list2cmdline(command))
@@ -79,9 +84,13 @@ def run_stage(label: str, command: list[str], output: Path, inputs: list[Path],
             raise PipelineError(f"{label} failed with exit code {result.returncode}")
         if not output.is_file() or output.stat().st_size <= 0:
             raise PipelineError(f"{label} reported success but did not create a non-empty output: {output}")
+        missing_extra = [str(path) for path in extra_outputs if not path.is_file() or path.stat().st_size <= 0]
+        if missing_extra:
+            raise PipelineError(f"{label} did not create required output(s): " + ", ".join(missing_extra))
         stages[label].update({"status": "completed",
                               "completed_utc": datetime.now(timezone.utc).isoformat(),
-                              "output_signature": file_signature(output),\n                              "extra_output_signatures": {str(path): file_signature(path) for path in extra_outputs}})
+                              "output_signature": file_signature(output),\n                              "extra_output_signatures": {str(path): file_signature(path) for path in extra_outputs}
+                              "extra_output_signatures": {str(path): file_signature(path) for path in extra_outputs}})
         atomic_json(state_path, state)
         return False
     except Exception as exc:
@@ -231,6 +240,7 @@ def process_clip(clip: Path, output_dir: Path, report: Path | None, args, dry_ru
                   "--json", str(visual_json), "--contact-sheet", str(contact_sheet),
                   "--samples", str(args.visual_samples), "--scan-fps", str(args.visual_scan_fps)]
     run_stage("visual_qa", visual_cmd, visual_json, [current],
+              state, state_path, args.resume, dry_run, extra_outputs=[contact_sheet])
               state, state_path, args.resume, dry_run)
     steps.append({"stage": "visual_qa", "report": str(visual_json),
                   "contact_sheet": str(contact_sheet)})
