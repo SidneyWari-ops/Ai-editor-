@@ -89,7 +89,7 @@ def run_stage(label: str, command: list[str], output: Path, inputs: list[Path],
             raise PipelineError(f"{label} did not create required output(s): " + ", ".join(missing_extra))
         stages[label].update({"status": "completed",
                               "completed_utc": datetime.now(timezone.utc).isoformat(),
-                              "output_signature": file_signature(output),\n                              "extra_output_signatures": {str(path): file_signature(path) for path in extra_outputs}
+                              "output_signature": file_signature(output),
                               "extra_output_signatures": {str(path): file_signature(path) for path in extra_outputs}})
         atomic_json(state_path, state)
         return False
