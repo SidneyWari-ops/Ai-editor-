@@ -29,7 +29,19 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 ```
 
-Install the dependencies required by the tool you intend to run, then inspect its options:
+Install the Python dependencies (the list is shared across the current tools; FFmpeg/FFprobe remain external system dependencies):
+
+```powershell
+py -3.12 -m pip install -r requirements.txt
+```
+
+Run the dependency-free smoke tests (the test module imports only the clip-finder's standard-library code):
+
+```powershell
+py -3.12 -m unittest discover -s tests -v
+```
+
+Then inspect a tool's options:
 
 ```powershell
 py -3.12 clip_finder.py --help
