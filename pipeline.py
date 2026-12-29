@@ -286,6 +286,7 @@ def main() -> int:
         ap.error("--hook-text is for a single clip; discovery titles come from the clip_finder report")
     if args.visual_samples < 1 or args.visual_scan_fps <= 0:
         ap.error("--visual-samples must be positive and --visual-scan-fps must be greater than zero")
+    if args.layout == "split" and not 0.1 < args.split < 0.9:
         ap.error("--split must be between 0.1 and 0.9")
     try:
         require_tools(args.discover, check_ffmpeg=not args.dry_run, transcribe=args.transcribe)
