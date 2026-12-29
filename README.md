@@ -14,7 +14,7 @@ A local-first toolkit for turning long-form creator and gaming footage into shor
 - `meme_fx.py` — applies cue-based visual effects, overlays, and sound effects.
 - `make_sfx.py` — creates or processes sound-effect assets.
 - `media_qa.py` — checks exported video metadata and optionally scans for black frames, silence, integrated loudness (LUFS), and true peak (dBTP).
-- `editorial_qa.py` — checks word-caption cue timing/coverage and optionally measures leading silence; it does not claim to judge semantic hook/payoff quality.
+- `editorial_qa.py` — checks word-caption cue timing, chronological ordering, overlaps, long gaps, average reading pace, and optionally measures leading silence; it does not claim to judge semantic hook/payoff quality.
 - `pipeline.py` — orchestrates clip discovery (optional), reframing, hook titles, optional captions/effects, and final technical QA.
 
 Markdown files document editing patterns, clip selection, UGC ad reconstruction, platform research, and channel workflows. These are working references, not all validated production standards. Check dates and evidence before treating platform or growth claims as current facts.
@@ -95,7 +95,7 @@ Standalone CLIs remain available; `pipeline.py` is an orchestration layer, not a
 
 - Keep source media separate from generated output; never overwrite originals.
 - Treat model-generated clip scores and captions as suggestions, not final editorial decisions.
-- Run `media_qa.py` for a repeatable technical check of dimensions, frame rate, audio presence, duration, and file integrity. Use `--scan-events` to flag long black frames and silence and report measured integrated loudness (LUFS) and true peak (dBTP). These checks do not assess semantic editorial quality or prove that the audio mix is good. `editorial_qa.py` can flag malformed/overlapping/late caption cues, large caption gaps, and (when `--scan-events` is enabled) excessive leading silence. It cannot verify that captions match speech or that a hook/payoff is compelling.
+- Run `media_qa.py` for a repeatable technical check of dimensions, frame rate, audio presence, duration, and file integrity. Use `--scan-events` to flag long black frames and silence and report measured integrated loudness (LUFS) and true peak (dBTP). These checks do not assess semantic editorial quality or prove that the audio mix is good. `editorial_qa.py` can flag malformed/overlapping/late caption cues, large caption gaps, and (when `--scan-events` is enabled) excessive leading silence. It also warns when average caption pace exceeds 5.5 words/second by default (tunable with `--max-reading-speed`). It cannot verify that captions match speech, inspect visual readability/safe areas, or judge whether a hook/payoff is compelling.
 - Loudness normalization alone does not prove a mix is clean or captions are platform-safe.
 - Store credentials in environment variables or a local secrets manager, never in source files.
 
