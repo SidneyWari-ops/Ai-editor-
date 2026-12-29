@@ -2,7 +2,7 @@
 operator would: it holds still while the face stays near the middle, glides when it leaves, and snaps on hard cuts.
 
 Run with OpenMontage's python (it has OpenCV):
-  C:/Users/swari/OpenMontage/.venv/Scripts/python.exe tools/auto_reframe.py in.mp4 -o out.mp4
+  C:/Users/swari/OpenMontage/.venv/Scripts/python.exe auto_reframe.py in.mp4 -o out.mp4
   ... --start 120 --dur 45          only this part of a long video
   ... --zoom 1.3                    crop tighter than full height (face kept at --eye-line from the top)
   ... --debug                       also writes out_debug.mp4: the wide shot with face boxes, target and crop window
