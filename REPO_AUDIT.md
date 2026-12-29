@@ -74,7 +74,7 @@ Keep source footage and private deliverables outside the repository or in ignore
 4. Fix root path assumptions in the clip finder, auto-reframe, SFX generator, and meme FX tool (completed; runtime verification remains).
 5. Add smoke tests and run them locally (tests added, including media-QA tests; CI execution remains outstanding).
 6. Consolidate overlapping knowledge with a source map and claim validation (index and compatibility pointer added; claim-by-claim external verification remains).
-7. Add an orchestrator after CLI contracts are documented (still pending); add loudness/true-peak and caption-safe-area QA on top of the initial `media_qa.py` checks (partially completed).
+7. Add an orchestrator after CLI contracts are documented (completed as `pipeline.py`; CLI composition preserves existing tools). Add loudness/true-peak and caption-safe-area QA on top of the initial `media_qa.py` checks (still pending).
 8. Test on representative footage and compare outputs before proposing a merge.
 
 ## Acceptance criteria
