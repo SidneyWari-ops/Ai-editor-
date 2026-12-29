@@ -68,5 +68,22 @@ class MediaQaTests(unittest.TestCase):
         self.assertTrue(any("audio_stream" in warning for warning in report["warnings"]))
 
 
+    def test_loudness_scan_parses_integrated_and_true_peak(self):
+        result = SimpleNamespace(
+            returncode=0,
+            stderr='''[Parsed_loudnorm_0]\n{
+                "input_i" : "-15.2",
+                "input_tp" : "-0.8",
+                "input_lra" : "4.1",
+                "input_thresh" : "-25.0"
+            }'''
+        )
+        with patch.object(media_qa.subprocess, "run", return_value=result):
+            report = media_qa.scan_loudness(Path("sample.mp4"))
+        self.assertEqual(report["integrated_lufs"], -15.2)
+        self.assertEqual(report["true_peak_dbtp"], -0.8)
+        self.assertEqual(report["loudness_range_lu"], 4.1)
+
+
 if __name__ == "__main__":
     unittest.main()
