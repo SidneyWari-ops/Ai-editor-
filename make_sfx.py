@@ -4,8 +4,8 @@ The set copies the *kinds* of sounds in @harrisonniap's "Steal my favorite SFX" 
 metallic riser, camera click, ding, mouse click, charge chime, keyboard typing, gear ratchet, camera shutter,
 punch-stop riser, cinematic impact. When to use each: Knowledge/sfx-library.md.
 
-  C:/Users/swari/OpenMontage/.venv/Scripts/python.exe tools/make_sfx.py            all
-  ... tools/make_sfx.py cinematic_impact gear                                         only these
+  C:/Users/swari/OpenMontage/.venv/Scripts/python.exe make_sfx.py            all
+  ... make_sfx.py cinematic_impact gear                                         only these
   ... --seed 3                                                                        another variation
 """
 import argparse, wave
