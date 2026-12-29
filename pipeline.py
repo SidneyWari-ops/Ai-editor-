@@ -34,7 +34,9 @@ def file_signature(path: Path) -> dict:
 
 
 def stage_fingerprint(command: list[str], inputs: list[Path]) -> str:
-    tool_files = [Path(part) for part in command if str(part).endswith(".py") and Path(part).is_file()]\n    payload = {"command": command, "inputs": [file_signature(p) for p in inputs],\n               "tool_files": [file_signature(p) for p in tool_files]}
+    tool_files = [Path(part) for part in command if str(part).endswith(".py") and Path(part).is_file()]
+    payload = {"command": command, "inputs": [file_signature(p) for p in inputs],
+               "tool_files": [file_signature(p) for p in tool_files]}
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
 
 
@@ -58,6 +60,7 @@ def run_stage(label: str, command: list[str], output: Path, inputs: list[Path],
         resume and previous.get("status") == "completed"
         and previous.get("fingerprint") == fingerprint
         and output.is_file() and output.stat().st_size > 0
+        and previous.get("output_signature") == file_signature(output)
     )
     print(f"\n== {label} ==")
     print(subprocess.list2cmdline(command))
