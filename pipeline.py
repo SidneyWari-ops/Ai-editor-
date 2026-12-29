@@ -51,7 +51,7 @@ def run_step(label: str, command: list[str], dry_run: bool = False) -> None:
 
 
 def run_stage(label: str, command: list[str], output: Path, inputs: list[Path],
-              state: dict, state_path: Path, resume: bool, dry_run: bool = False) -> bool:
+              state: dict, state_path: Path, resume: bool, dry_run: bool = False,\n              extra_outputs: list[Path] | None = None) -> bool:
     """Run one stage, or reuse its output only when command and input signatures still match."""
     fingerprint = stage_fingerprint(command, inputs)
     stages = state.setdefault("stages", {})
@@ -81,7 +81,7 @@ def run_stage(label: str, command: list[str], output: Path, inputs: list[Path],
             raise PipelineError(f"{label} reported success but did not create a non-empty output: {output}")
         stages[label].update({"status": "completed",
                               "completed_utc": datetime.now(timezone.utc).isoformat(),
-                              "output_signature": file_signature(output)})
+                              "output_signature": file_signature(output),\n                              "extra_output_signatures": {str(path): file_signature(path) for path in extra_outputs}})
         atomic_json(state_path, state)
         return False
     except Exception as exc:
