@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Speed robot clips gameplan</title>
+<meta name="claude:search" content="A posting gameplan for four short-form clips of a streamer at a humanoid robot expo. It scores each clip, gives re-cut points and edit commands, rewritten titles and captions, a day-by-day posting schedule, platform risks and 48-hour decision rules. Like a content brief or editorial calendar for a TikTok and YouTube Shorts clip page.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;900&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c0d10);--ink:light-dark(#0c0d10,#f1f2f4);--mute:light-dark(#555b66,#9aa1ad);--line:light-dark(#e3e5e9,#262931);--acc:#ff3b1f;--blk:light-dark(#0c0d10,#000);--card:light-dark(#f4f5f7,#16181d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,6vw,52px);font-weight:900}
+h2{font-size:clamp(24px,3.4vw,34px);font-weight:900;margin-bottom:14px}
+h3{font-size:19px;font-weight:700}
+.w{max-width:1240px;margin:0 auto;padding:0 20px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:13.5px}
+html{scroll-padding-top:72px}
+header{background:var(--blk);color:#fff;padding:44px 0 36px}
+header p{color:#c9ccd3;max-width:68ch;font-size:17px}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:36px;align-items:center}
+.tag{display:inline-block;background:var(--acc);color:#fff;font-weight:700;padding:3px 10px;border-radius:3px;font-size:14px;margin-bottom:14px}
+.bars div{margin:10px 0}
+.bars span{display:flex;justify-content:space-between;font-size:14px;color:#c9ccd3}
+.bars i{display:block;height:26px;background:#2c2f37;border-radius:3px;margin-top:4px;position:relative}
+.bars b{display:block;height:100%;background:#8a8f99;border-radius:3px}
+.bars .top b{background:var(--acc)}
+nav{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);z-index:5}
+nav .scroll{display:flex;gap:22px;padding:12px 20px;max-width:1240px;margin:0 auto;white-space:nowrap}
+nav a{color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;flex:none}
+nav a:hover{color:var(--acc)}
+@media(max-width:900px){nav{position:static}.hero{grid-template-columns:1fr}}
+section{padding:48px 0;border-bottom:1px solid var(--line)}
+.alert{background:var(--acc);color:#fff}
+.alert h2{color:#fff}
+.alert ol{margin:0;padding-left:22px;max-width:80ch}
+.alert li{margin:8px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px}
+.card{background:var(--card);border-radius:8px;padding:20px}
+.card .sc{font-family:Archivo;font-weight:900;font-size:40px;color:var(--acc);line-height:1}
+.card .sc small{font-size:16px;color:var(--mute)}
+.card p,.card li{font-size:15px}
+.card ul{padding-left:18px;margin:8px 0}
+.mute{color:var(--mute)}
+.steps{display:grid;gap:12px}
+.step{display:grid;grid-template-columns:120px minmax(0,1fr);gap:18px;background:var(--card);border-radius:8px;padding:18px;border-left:5px solid var(--acc)}
+.step .d{font-family:Archivo;font-weight:900;font-size:20px}
+.step .d small{display:block;font:600 13px Inter;color:var(--mute)}
+@media(max-width:600px){.step{grid-template-columns:1fr;gap:6px}}
+.pk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;margin-top:10px;font-size:14px}
+.pk div{background:var(--bg);border-radius:5px;padding:10px}
+.pk b{display:block;font-size:12px;color:var(--mute);font-weight:600}
+pre{background:var(--blk);color:#e8eaee;padding:14px;border-radius:6px;font-size:13px;line-height:1.45}
+.cp{float:right;background:var(--acc);color:#fff;border:0;border-radius:4px;padding:6px 12px;font:600 13px Inter;cursor:pointer;min-height:32px}
+.cp:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute)}
+.ok{color:#1a9e5a;font-weight:700}.no{color:var(--acc);font-weight:700}
+footer{padding:30px 0 50px;font-size:14px;color:var(--mute)}
+footer a{color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+ <div class="w hero">
+  <div>
+   <span class="tag">Gameplan · 17 Dec 2026</span>
+   <h1>Post the push-up clip first, and add a robot shot, or nobody sees what copied Speed.</h1>
+   <p>There are 4 clips from TikTok Smart Clipper. One of them is strong. The clipper reframed on Speed's face, so the robot is out of shot in almost every copy moment. The trend peaked on Dec 10, so speed matters. Re-cut 4 clips into 4 posts over 6 days, with an explainer post to make the page original enough to earn from.</p>
+  </div>
+  <div class="bars" aria-label="Clip scores out of 10">
+   <div class="top"><span>C · Push-ups + backflip<em>7/10</em></span><i><b style="width:70%"></b></i></div>
+   <div><span>B · "Backflip" (none in it)<em>4/10</em></span><i><b style="width:40%"></b></i></div>
+   <div><span>D · Robot twin intro<em>4/10</em></span><i><b style="width:40%"></b></i></div>
+   <div><span>A · Mirror / cage<em>3/10</em></span><i><b style="width:30%"></b></i></div>
+  </div>
+ </div>
+</header>
+
+<nav><div class="scroll">
+ <a href="#first">Before you post</a><a href="#clips">Clip breakdown</a><a href="#plan">Posting plan</a><a href="#edits">Edit commands</a><a href="#risk">Risks</a><a href="#rules">48h rules</a>
+</div></nav>
+
+<section class="alert" id="first"><div class="w">
+ <h2>Do these 4 things before anything goes live</h2>
+ <ol>
+  <li><b>Delete the duplicate.</b> "Watch this robot copy every single move! It's like a digital twin (1).mp4" is byte-identical to D. If you upload the same file twice, it gets matched as a re-upload.</li>
+  <li><b>Look for an official Speed clipping campaign that covers this stream</b> (Content Rewards listed Speed campaigns as of Dec 4). If one covers it, you get paid and you're protected. If none does, expect Content ID claims; his copyright agency has reportedly claimed clip channels.</li>
+  <li><b>Get the wide shot of the robot.</b> In clips B and C the robot is never on screen while it copies him. If you can find the original stream VOD, re-clip the key moments with <code>auto_reframe.py</code> in split layout. If you can't, use D 0–16 s as robot inserts.</li>
+  <li><b>Pick the account.</b> Don't post on the history channel (config.yaml niche). Use a <b>"robots &amp; AI in real life"</b> page with Speed as the hook rather than a plain Speed clip page: a plain clip page would be about the 11th copy of the same stream.</li>
+ </ol>
+</div></section>
+
+<section id="clips"><div class="w">
+ <h2>Clip breakdown: what to keep</h2>
+ <p class="mute">Labels use the RAW file names. The editor agent made Whisper transcripts and frame sheets of every clip. The smart clipper's titles over-promise: B has no backflip in it.</p>
+ <div class="grid" id="cards"></div>
+ <h3 style="margin-top:28px">Who owns which moment</h3>
+ <p>All 4 clips come from one session (A → D → B → C). Each moment goes in <b>one</b> solo post only. <b>B 19–26 s and C 13–20 s are the same "this robot is crazy" moment</b>, so it goes in C only.</p>
+</div></section>
+
+<section id="plan"><div class="w">
+ <h2>Posting plan: one a day, TikTok first</h2>
+ <p class="mute">The playbook scheduler allows 1 post a day until a 50K 48-hour mark. Post each one on TikTok at 09:00, YouTube Shorts 2–4 h later (uploaded private with a scheduled publish), and IG Reels the same day. Upload clean files, never TikTok-watermarked ones. Use a different title on every platform.</p>
+ <div class="steps" id="steps"></div>
+</div></section>
+
+<section id="edits"><div class="w">
+ <h2>Edit commands for the lead clip (C)</h2>
+ <p>Re-cut to 0–4 + 9.2–17 + 40.9–56.2 s (about 27 s). This also drops the Korean caption error at 28–32 s. Then upscale to 1080×1920 and export H.264 at 8–15 Mbps.</p>
+ <button class="cp" data-t="c1">Copy</button>
+ <pre id="c1">ffmpeg -i C.mp4 -filter_complex "[0:v]trim=0:4,setpts=PTS-STARTPTS[v1];[0:a]atrim=0:4,asetpts=PTS-STARTPTS[a1];[0:v]trim=9.2:17,setpts=PTS-STARTPTS[v2];[0:a]atrim=9.2:17,asetpts=PTS-STARTPTS[a2];[0:v]trim=40.9:56.2,setpts=PTS-STARTPTS[v3];[0:a]atrim=40.9:56.2,asetpts=PTS-STARTPTS[a3];[v1][a1][v2][a2][v3][a3]concat=n=3:v=1:a=1,scale=1080:1920[v][a]" -map "[v]" -map "[a]" -c:v libx264 -b:v 10M C_cut.mp4
+
+python tools/hook_title.py C_cut.mp4 --text "This robot copied EVERYTHING Speed did" --accent EVERYTHING --dur 2.5
+
+py -3.12 tools/meme_fx.py C_cut.mp4 cues.json</pre>
+ <button class="cp" data-t="c2">Copy</button>
+ <pre id="c2">[{"type":"preset","t":5.6,"name":"whoosh"},{"type":"text","t":5.6,"dur":1.2,"text":"BACKFLIP","pos":"top"},{"type":"text","t":11.9,"dur":1.5,"text":"PUSH-UPS??","pos":"top"},{"type":"sfx","t":11.9,"file":"pop"},{"type":"preset","t":26.1,"name":"boom"}]</pre>
+ <p>Add a 1.5 s robot insert from <b>D 3–16 s</b> right after the hook, so the title's promise shows on screen. Punch in on Speed's face after the backflip with <code>zoom_box.py frame --at 8</code> and then <code>apply</code>. For wrong-language captions you keep, blank the band with <code>drawbox y≈985 h≈95</code> and redraw the line. Check y on a frame first. The "bruh" preset has no file in <code>assets/sfx</code>, so stick to boom, ding, pop, scratch and whoosh.</p>
+</div></section>
+
+<section id="risk"><div class="w">
+ <h2>Risks: this is Speed's footage, not yours</h2>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>Platform</th><th>Rule</th><th>What it means here</th></tr></thead>
+  <tbody id="risk-rows"></tbody>
+ </table></div>
+ <p style="margin-top:16px"><b>What actually makes it transformative:</b> your own voice-over or on-screen explanation (EngineAI's teleoperation, the mocap suit, what's real and what's staged), plus real edits: reframing, freeze-frame callouts, split screen. Captions plus "credit: IShowSpeed" are not enough. Never write in Speed's voice ("my moves") or imply he runs the page. Nothing here guarantees views: expect the 1K–10K test pool first.</p>
+</div></section>
+
+<section id="rules"><div class="w">
+ <h2>After 48 hours, decide by the numbers</h2>
+ <p class="mute">Track per post: viewed-vs-swiped %, average view duration as % of length, comments per 1K views, views per viewer, shares + saves per 100 plays. The targets come from one operator's playbook and are unverified reference points.</p>
+ <div class="grid" id="dr"></div>
+</div></section>
+
+<footer><div class="w">
+ Built from three agents: an editor (Whisper transcripts, frame sheets, Knowledge + editing-styles + tools/), a brand manager (trust_score_playbook, config.yaml, scheduler rules) and a trend scout (web, 17 Dec 2026). Sources:
+ <a href="https://roboticsandautomationnews.com/2026/12/15/cyberhero-showcases-engineai-humanoid-robot-teleoperation-in-shenzhen/108743/">EngineAI teleoperation demo</a> ·
+ <a href="https://attackofthefanboy.com/news/ishowspeed-tests-out-a-robot-that-copies-his-every-move-even-his-backflip-and-he-says-this-robot-is-crazy/">Speed robot coverage</a> ·
+ <a href="https://virlo.ai/trending/2026-12-10">Virlo Dec 10 trends</a> ·
+ <a href="https://support.google.com/youtube/answer/1311392">YouTube reused content</a> ·
+ <a href="https://support.tiktok.com/en/business-and-creator/creator-rewards-program/creator-rewards-program-terms">TikTok Creator Rewards terms</a> ·
+ <a href="https://contentrewards.com/articles/which-streamers-allow-clipping">Streamers that allow clipping</a>
+</div></footer>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clips=[
+ {k:'C',f:'This robot is literally copying my moves…',s:7,role:'Lead post. The only clip with a native hook in the first 2 s.',keep:['0–4 s "this robot is copying my moves"','9.2–17 Speed lands a backflip + reactions','40.9–56.2 "they can do push-ups? No way", 1-2-3-4'],cut:'21–40 s is dead air plus the Korean caption error. The robot is out of frame throughout.'},
+ {k:'D',f:'Watch this robot copy every single move…',s:4,role:'The robot B-roll source. The only clip with Speed and the robot in the same shot.',keep:['11–19 "Do you know Real Steel? You can copy whatever I do?"','45–56 boxing warm-up "now you\'re doing the solo"'],cut:'0–3 has a Chinese caption. 30–45 is "check out the camera" on loop.'},
+ {k:'B',f:'Can this robot do a backflip…',s:4,role:'Fight-tease piece. The title is false: there\'s no backflip.',keep:['2–12 silent dance (speed it up 1.3×)','28–32 "bring another one… fight with another one"'],cut:'19–26 duplicates C. 35–53 is phone fumbling.'},
+ {k:'A',f:'Can robots truly mirror human movements…',s:3,role:'Teaser only. The first 14 s is a staff member talking.',keep:['3.5–5.5 robots on stage (B-roll)','19–34 "inside the octagon… it\'s robot fight"'],cut:'2–14 staff explainer. Cuts off mid-sentence at the end. Chinese caption at about 33 s.'}
+];
+document.getElementById('cards').innerHTML=clips.map(c=>`<div class="card"><div class="sc">${c.s}<small>/10 · clip ${c.k}</small></div><h3 style="margin:8px 0 4px">${esc(c.f)}</h3><p class="mute" style="margin:0 0 8px">${esc(c.role)}</p><b style="font-size:14px">Keep</b><ul>${c.keep.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><b style="font-size:14px">Cut</b><p style="margin:4px 0 0">${esc(c.cut)}</p></div>`).join('');
+
+const steps=[
+ {d:'Thu 18 Dec',n:'Day 1',t:'"This robot copied EVERYTHING Speed did"',src:'C re-cut, about 27 s, plus a 1.5 s robot insert from D',yt:'This Robot Copied Speed\'s Push-Ups',tt:'Speed did push-ups and the robot copied every rep. How does motion mirroring even work? Original stream: IShowSpeed',tags:'#ishowspeed #robot #humanoidrobot #ai',pin:'Would you trust a robot that copies you THIS well? Yes or no'},
+ {d:'Fri 19 Dec',n:'Day 2',t:'"Speed vs a Real Steel robot"',src:'D 11–19 + 45–56, about 19 s',yt:'Speed Met His Robot Twin',tt:'Speed asks a humanoid robot to copy whatever he does. Creepy or cool? Original stream: IShowSpeed',tags:'#ishowspeed #realsteel #robot #ai',pin:'What\'s the first move you\'d make your robot twin copy?'},
+ {d:'Sat 20 Dec',n:'Day 3',t:'"They want Speed to FIGHT a robot"',src:'A 19–34 + B 28–32 merged into one teaser (two weak clips, one post), about 20 s',yt:'They Put Speed in a Cage With a Robot',tt:'Inside the octagon at a robot expo in Shenzhen. Should Speed fight it? Original stream: IShowSpeed',tags:'#ishowspeed #robotfight #china #robot',pin:'Who wins: Speed or the robot?'},
+ {d:'Mon 22 Dec',n:'Day 4',t:'"It\'s not AI. Speed was the controller."',src:'Your voice-over over a 15 s ultra-cut (D 14–16 → C 9–16 → C 42–48). It explains EngineAI\'s motion-capture teleoperation. This is the most original post.',yt:'How That Robot Really Copied IShowSpeed',tt:'Everyone thinks the robot is reading Speed\'s moves with AI. Here\'s how it actually works.',tags:'#robotics #engineai #ishowspeed #tech',pin:'Did you think it was AI? Be honest'},
+ {d:'Wed 24 Dec',n:'Day 5',t:'"Everything Speed made the robot copy (1/5 → 5/5)"',src:'A supercut over 60 s with a move counter and commentary between moves. It reuses moments, so it goes out at least 3 days after the solos. Only this one is long enough for TikTok Creator Rewards, and only if the commentary makes it original.',yt:'Every Move Speed Made a Robot Copy',tt:'Ranking every move Speed made the robot copy. Which one broke it? Part 2?',tags:'#ishowspeed #robot #humanoidrobot',pin:'Which move should a robot learn next?'}
+];
+document.getElementById('steps').innerHTML=steps.map(s=>`<div class="step"><div class="d">${s.n}<small>${s.d}</small></div><div><h3>${esc(s.t)}</h3><p class="mute" style="margin:4px 0 0">${esc(s.src)}</p><div class="pk"><div><b>YouTube title</b>${esc(s.yt)}</div><div><b>TikTok caption</b>${esc(s.tt)}</div><div><b>Hashtags</b>${esc(s.tags)}</div><div><b>Pinned comment</b>${esc(s.pin)}</div></div></div></div>`).join('')+`<p class="mute" style="margin:4px 0 0">After day 5, move on to new robot and AI content so the page isn't 5 versions of one stream. Never leave more than 24 h without a post. Reply to the first 10–20 comments within an hour.</p>`;
+
+const risks=[
+ ['YouTube','Reused-content policy: clips without significant changes. Speed\'s permission does not exempt you.','Monetization can be refused or removed for the whole channel. Reach is also cut for clip re-upload channels. Days 4–5 are your proof of originality.'],
+ ['YouTube','Content ID and manual copyright takedowns','A claim sends the revenue to the claimant. A manual takedown is a strike, and 3 strikes ends the channel. Strip any background music.'],
+ ['TikTok','Creator Rewards: only original content over 1 minute','Posts 1–4 (19–27 s) earn nothing either way. Only the over-60 s supercut could, if the commentary makes it original.'],
+ ['All','Speed\'s agency reportedly claims clip channels','Check for a paid clipping campaign first. Credit him in every caption, though credit is courtesy, not a licence.']
+];
+document.getElementById('risk-rows').innerHTML=risks.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('');
+
+const dr=[
+ ['It pops','Above target, or more than 5× the page\'s median 48 h views','Make a part 2 with a new angle and new commentary, never a re-upload. Pin a comment that links the next post. Make more robot-reaction content with other creators and robots.'],
+ ['Middling','Swipe ratio fine, average view duration low','Cut the first 1–2 s, move the payoff earlier, tighten to about 20 s so it loops.'],
+ ['It flops','Viewed-vs-swiped under about 70%','The hook is the problem. Repost only with a fully new hook and edit. If 3 in a row flop, add more commentary and less raw stream.'],
+ ['50K in 48 h','Page-wide 48-hour views reach 50K','Step up to 3 posts a day, 2 h apart (update config). If views per video drop, step back down.']
+];
+document.getElementById('dr').innerHTML=dr.map(d=>`<div class="card"><h3>${esc(d[0])}</h3><p class="mute" style="margin:4px 0">${esc(d[1])}</p><p style="margin:0">${esc(d[2])}</p></div>`).join('');
+
+document.querySelectorAll('.cp').forEach(b=>b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(document.getElementById(b.dataset.t).textContent);b.textContent='Copied'}catch(e){b.textContent='Select + copy'}setTimeout(()=>b.textContent='Copy',1600)}));
+}
+</script>
+</body>
+</html>
