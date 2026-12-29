@@ -4,8 +4,8 @@ Free and local (ffmpeg only). Claude turns a plain request ("put 'Drake said thi
 says it, with a boom") into the cue file; this script renders it.
 
 Run:
-    py -3.12 tools/meme_fx.py "Done/clip.mp4" cues.json            -> Done/clip_fx.mp4
-    py -3.12 tools/meme_fx.py --make-sfx                           (build the starter SFX in assets/sfx)
+    py -3.12 meme_fx.py "Done/clip.mp4" cues.json            -> Done/clip_fx.mp4
+    py -3.12 meme_fx.py --make-sfx                           (build the starter SFX in assets/sfx)
 
 cues.json is a list. Times in seconds. Every field except "type" and "t" is optional.
   {"type": "text",  "t": 3.2, "dur": 1.6, "text": "DRAKE SAID THIS", "pos": "top|middle|bottom",
