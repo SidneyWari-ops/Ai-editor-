@@ -99,6 +99,8 @@ def require_tools(discover: bool = False, check_ffmpeg: bool = True, transcribe:
     required = ["auto_reframe.py", "hook_title.py", "premium_captions.py", "meme_fx.py", "media_qa.py", "editorial_qa.py"]
     if discover:
         required.append("clip_finder.py")
+    if transcribe:
+        required.append("transcribe.py")
     absent = [name for name in required if not (ROOT / name).is_file()]
     if absent:
         raise PipelineError("Missing pipeline script(s): " + ", ".join(absent))
@@ -159,13 +161,22 @@ def process_clip(clip: Path, output_dir: Path, report: Path | None, args, dry_ru
         current = hook_out
 
     words_file = args.captions_dir / f"{stem}.json" if args.captions_dir else None
-    if words_file and words_file.is_file():
+    if args.transcribe and words_file and not words_file.is_file():
+        words_file.parent.mkdir(parents=True, exist_ok=True)
+        cmd = [sys.executable, str(ROOT / "transcribe.py"), str(clip), "--out", str(words_file),
+               "--model", args.transcription_model, "--language", args.transcription_language,
+               "--device", args.transcription_device, "--compute-type", args.transcription_compute_type]
+        run_stage("transcribe", cmd, words_file, [clip], state, state_path, args.resume, dry_run)
+    words_available = bool(words_file and (words_file.is_file() or (dry_run and args.transcribe)))
+    if words_available:
         caption_track = output_dir / f"{stem}_captions.mov"
         duration = probe_duration(clip) if not dry_run else None
         cmd = [sys.executable, str(ROOT / "premium_captions.py"), "render", str(words_file),
                "--out", str(caption_track)]
         if duration is not None:
             cmd += ["--dur", f"{duration:.3f}"]
+        if args.transcription_language != "en":
+            cmd.append("--keep-zh")
         run_stage("render_captions", cmd, caption_track, [words_file, clip],
                   state, state_path, args.resume, dry_run)
         captioned = output_dir / f"{stem}_captioned.mp4"
@@ -286,3 +297,11 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+    ap.add_argument("--captions-dir", type=Path, help="folder for manual or generated word-timing JSON")
+    ap.add_argument("--transcribe", action="store_true", help="generate missing caption JSON locally with faster-whisper")
+    ap.add_argument("--transcription-model", default="base")
+    ap.add_argument("--transcription-language", default="en", help="language code or auto")
+    ap.add_argument("--transcription-device", choices=["cpu", "cuda"], default="cpu")
+    if args.transcribe and not args.captions_dir:
+        ap.error("--transcribe requires --captions-dir")
+    ap.add_argument("--transcription-compute-type", default="int8")
