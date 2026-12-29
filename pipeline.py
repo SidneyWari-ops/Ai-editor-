@@ -91,7 +91,7 @@ def run_stage(label: str, command: list[str], output: Path, inputs: list[Path],
         raise
 
 
-def require_tools(discover: bool = False, check_ffmpeg: bool = True) -> None:
+def require_tools(discover: bool = False, check_ffmpeg: bool = True, transcribe: bool = False) -> None:
     if check_ffmpeg:
         missing = [name for name in ("ffmpeg", "ffprobe") if shutil.which(name) is None]
         if missing:
@@ -240,7 +240,7 @@ def main() -> int:
     ap.add_argument("--split", type=float, default=0.4)
     ap.add_argument("--hook-text")
     ap.add_argument("--hook-duration", type=float, default=3.0)
-    ap.add_argument("--captions-dir", type=Path)
+    ap.add_argument("--captions-dir", type=Path, help="folder for manual or generated word-timing JSON")\n    ap.add_argument("--transcribe", action="store_true", help="generate missing caption JSON locally with faster-whisper")\n    ap.add_argument("--transcription-model", default="base")\n    ap.add_argument("--transcription-language", default="en", help="language code or auto")\n    ap.add_argument("--transcription-device", choices=["cpu", "cuda"], default="cpu")\n    ap.add_argument("--transcription-compute-type", default="int8")
     ap.add_argument("--effects-dir", type=Path)
     ap.add_argument("--scan-events", action="store_true")
     ap.add_argument("--allow-no-audio", action="store_true")
@@ -251,12 +251,12 @@ def main() -> int:
     source = args.video.resolve()
     if not source.is_file():
         ap.error(f"input video not found: {source}")
-    if args.hook_text and args.discover:
+    if args.transcribe and not args.captions_dir:\n        ap.error("--transcribe requires --captions-dir")\n    if args.hook_text and args.discover:
         ap.error("--hook-text is for a single clip; discovery titles come from the clip_finder report")
     if args.layout == "split" and not 0.1 < args.split < 0.9:
         ap.error("--split must be between 0.1 and 0.9")
     try:
-        require_tools(args.discover, check_ffmpeg=not args.dry_run)
+        require_tools(args.discover, check_ffmpeg=not args.dry_run, transcribe=args.transcribe)
         work = args.out.resolve()
         work.mkdir(parents=True, exist_ok=True)
         report = None
