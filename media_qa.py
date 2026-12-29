@@ -70,6 +70,38 @@ def scan_events(path: Path, black_min: float, silence_min: float) -> tuple[list[
     return blacks, silences
 
 
+
+def scan_loudness(path: Path) -> dict:
+    """Measure integrated loudness and true peak with FFmpeg loudnorm's analysis pass."""
+    command = [
+        "ffmpeg", "-hide_banner", "-nostats", "-i", str(path),
+        "-map", "0:a:0", "-af",
+        "loudnorm=I=-14:TP=-1.0:LRA=11:print_format=json",
+        "-f", "null", "-",
+    ]
+    result = subprocess.run(command, capture_output=True, text=True,
+                            encoding="utf-8", errors="replace")
+    if result.returncode:
+        raise RuntimeError(result.stderr[-2000:] or "FFmpeg loudness scan failed")
+    match = re.search(r'\\{\\s*"input_i".*?\\}', result.stderr, re.S)
+    if not match:
+        raise RuntimeError("FFmpeg loudnorm did not return its measurement JSON")
+    data = json.loads(match.group(0))
+    def number(key):
+        value = data.get(key)
+        try:
+            parsed = float(value)
+            return parsed if parsed > -99 else None
+        except (TypeError, ValueError):
+            return None
+    return {
+        "integrated_lufs": number("input_i"),
+        "true_peak_dbtp": number("input_tp"),
+        "loudness_range_lu": number("input_lra"),
+        "measurement_threshold_lufs": number("input_thresh"),
+    }
+
+
 def inspect(path: Path, args) -> dict:
     if not path.is_file():
         raise FileNotFoundError(f"Input video not found: {path}")
@@ -112,6 +144,9 @@ def inspect(path: Path, args) -> dict:
           f"{duration:.2f}s; expected {args.min_duration:g}-{args.max_duration:g}s")
     size = int(metadata.get("format", {}).get("size", 0) or 0)
     check("file_size", size > 0, f"{size:,} bytes")
+    audio_levels = None
+    if args.scan_audio_levels and audio:
+        audio_levels = scan_loudness(path)
     blacks, silences = scan_events(path, args.black_min, args.silence_min) if args.scan_events else ([], [])
     if args.scan_events:
         long_blacks = [x for x in blacks if x["duration"] >= args.black_min]
@@ -123,7 +158,7 @@ def inspect(path: Path, args) -> dict:
         "video_codec": video.get("codec_name") if video else None,
         "audio_codec": audio.get("codec_name") if audio else None,
         "size_bytes": size, "checks": checks, "errors": errors, "warnings": warnings,
-        "black_segments": blacks, "silence_segments": silences,
+        "black_segments": blacks, "silence_segments": silences, "audio_levels": audio_levels,
         "passed": not errors,
         "note": "Technical checks cannot judge hook strength, caption readability, story clarity, or copyright status.",
     }
@@ -139,6 +174,7 @@ def main() -> int:
     ap.add_argument("--allow-nonvertical", action="store_true")
     ap.add_argument("--allow-no-audio", action="store_true")
     ap.add_argument("--scan-events", action="store_true", help="scan for long black frames and silence (slower)")
+    ap.add_argument("--scan-audio-levels", action="store_true", help="measure integrated LUFS and true peak (slower)")
     ap.add_argument("--black-min", type=float, default=0.5)
     ap.add_argument("--silence-min", type=float, default=1.0)
     ap.add_argument("--json", type=Path, help="also write the complete report to this path")
