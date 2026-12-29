@@ -28,7 +28,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent
 SFX_DIR = ROOT / "assets" / "sfx"
 FONT = Path("C:/Windows/Fonts/impact.ttf")
 
