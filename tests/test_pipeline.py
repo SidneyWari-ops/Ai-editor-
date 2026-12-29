@@ -44,7 +44,8 @@ class PipelineTests(unittest.TestCase):
             output.write_bytes(b"rendered")
             command = ["python", "tool.py", str(source), "--out", str(output)]
             fingerprint = pipeline.stage_fingerprint(command, [source])
-            state = {"stages": {"render": {"status": "completed", "fingerprint": fingerprint,\n                                    "output_signature": pipeline.file_signature(output)}}}
+            state = {"stages": {"render": {"status": "completed", "fingerprint": fingerprint,
+                                    "output_signature": pipeline.file_signature(output)}}}
             pipeline.atomic_json(manifest, state)
             with patch.object(pipeline.subprocess, "run") as run:
                 reused = pipeline.run_stage("render", command, output, [source],
