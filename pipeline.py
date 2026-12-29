@@ -135,7 +135,12 @@ def process_clip(clip: Path, output_dir: Path, report: Path | None, args, dry_ru
         print(f"Skipping effects: no {cues_file}")
 
     qa_json = output_dir / f"{stem}_qa.json"
-    cmd = [sys.executable, str(ROOT / "media_qa.py"), str(current), "--json", str(qa_json)]
+    try:
+        qa_width, qa_height = (int(v) for v in args.size.lower().split("x"))
+    except ValueError as exc:
+        raise PipelineError(f"Invalid --size {args.size!r}; expected WIDTHxHEIGHT") from exc
+    cmd = [sys.executable, str(ROOT / "media_qa.py"), str(current), "--json", str(qa_json),
+           "--min-width", str(qa_width), "--min-height", str(qa_height)]
     if args.scan_events:
         cmd.append("--scan-events")
     if args.allow_no_audio:
