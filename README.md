@@ -1,8 +1,8 @@
 # AI Editor
 
-A local-first toolkit for turning long-form creator and gaming footage into short-form edits. The repository contains standalone Python/FFmpeg tools, editing recipes, production knowledge, sound assets, and MCP configuration examples.
+A local-first toolkit for turning long-form creator and gaming footage into short-form edits. It includes standalone Python/FFmpeg tools plus `pipeline.py`, which composes the existing CLIs into a repeatable editing workflow.
 
-> Status: toolkit integration in progress. The tools are not yet exposed through one unified application or orchestrated pipeline.
+> Status: the first CLI orchestrator and technical export QA are implemented. End-to-end media validation on representative footage is still required.
 
 ## Components
 
@@ -14,12 +14,13 @@ A local-first toolkit for turning long-form creator and gaming footage into shor
 - `meme_fx.py` — applies cue-based visual effects, overlays, and sound effects.
 - `make_sfx.py` — creates or processes sound-effect assets.
 - `media_qa.py` — checks exported video metadata and optionally scans for black frames and silence.
+- `pipeline.py` — orchestrates clip discovery (optional), reframing, hook titles, optional captions/effects, and final technical QA.
 
 Markdown files document editing patterns, clip selection, UGC ad reconstruction, platform research, and channel workflows. These are working references, not all validated production standards. Check dates and evidence before treating platform or growth claims as current facts.
 
 ## Current layout and requirements
 
-Most scripts, docs, and audio assets currently live at the repository root. Some script examples refer to a future `tools/` layout; use the actual root-level filenames until migration is completed.
+Most scripts, docs, and audio assets currently live at the repository root. Scripts currently live at the repository root; run them from the repository root or use absolute paths.
 
 Windows is the primary documented environment. The setup scripts reference Python 3.12. FFmpeg and FFprobe must be installed and available on `PATH`. Dependencies vary by tool; a consolidated, tested dependency manifest is still pending. The clip finder requires `GEMINI_API_KEY`. Auto-reframe requires OpenCV and NumPy; YuNet model support is optional and requires its model file.
 
@@ -36,7 +37,7 @@ Install the Python dependencies (the list is shared across the current tools; FF
 py -3.12 -m pip install -r requirements.txt
 ```
 
-Run the dependency-free smoke tests (the test module imports only the clip-finder's standard-library code):
+Run the unit tests (the test modules use standard-library mocks and do not need a Gemini key):
 
 ```powershell
 py -3.12 -m unittest discover -s tests -v
@@ -49,6 +50,7 @@ py -3.12 clip_finder.py --help
 py -3.12 auto_reframe.py --help
 py -3.12 premium_captions.py --help
 py -3.12 media_qa.py --help
+py -3.12 pipeline.py --help
 ```
 
 For Gemini, set the key for the current PowerShell session:
@@ -59,6 +61,24 @@ $env:GEMINI_API_KEY = "YOUR_KEY"
 
 Do not hard-code credentials or commit real API keys.
 
+## One-command pipeline
+
+For a selected clip, the pipeline reframes it, optionally adds a hook title, burns in any matching word-timed captions and effect cues, then runs technical QA:
+
+```powershell
+py -3.12 pipeline.py "RAW/clip.mp4" --hook-text "HE THOUGHT HE WON"
+```
+
+To discover moments from a long source with Gemini first (requires `GEMINI_API_KEY`):
+
+```powershell
+py -3.12 pipeline.py "RAW/stream.mp4" --discover --finder-args --top 3 --min-score 8
+```
+
+Optional per-clip data is matched by filename stem. For a clip named `clip_01_funny_8_00h00m20s.mp4`, put its word-timing JSON at `edit_data/captions/clip_01_funny_8_00h00m20s.json` and its effects cue JSON at `edit_data/effects/clip_01_funny_8_00h00m20s.json`. See `examples/captions.example.json` and `examples/effects.example.json` for the expected formats. The pipeline never fabricates a transcript; absent optional files cause those stages to be skipped.
+
+`--dry-run` prints the command plan without executing the editing tools. With `--discover`, it can only show the discovery command because the downstream clip list does not exist until discovery runs. Outputs and a `pipeline_manifest.json` are written under `Done/pipeline` by default. Inspect every final export manually before publishing.
+
 ## Suggested manual workflow
 
 1. Review source footage and identify candidate moments.
@@ -68,7 +88,7 @@ Do not hard-code credentials or commit real API keys.
 5. Mix original audio, voiceover, music, and SFX deliberately.
 6. Run `media_qa.py` on the export, then inspect the final video on a phone before publishing.
 
-The scripts are currently standalone. This is a recommended manual sequence, not an automated end-to-end command.
+Standalone CLIs remain available; `pipeline.py` is an orchestration layer, not a replacement for them.
 
 ## Quality and safety
 
@@ -80,4 +100,4 @@ The scripts are currently standalone. This is a recommended manual sequence, not
 
 ## Development
 
-See [REPO_AUDIT.md](REPO_AUDIT.md) for the first-pass architecture and risk audit. Next milestones: dependency inventory, smoke tests, consistent paths/configuration, and a tested pipeline runner.
+See [REPO_AUDIT.md](REPO_AUDIT.md) for the first-pass architecture and risk audit. Next milestones: confirm CI passes, validate on real Windows footage, add audio loudness/true-peak analysis, and expand editorial QA.
