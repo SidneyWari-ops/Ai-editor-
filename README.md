@@ -68,6 +68,8 @@ For a selected clip, the pipeline reframes it, optionally adds a hook title, bur
 
 ```powershell
 py -3.12 pipeline.py "RAW/clip.mp4" --hook-text "HE THOUGHT HE WON"
+# Resume completed, unchanged stages after an interruption
+py -3.12 pipeline.py "RAW/clip.mp4" --hook-text "HE THOUGHT HE WON" --resume
 ```
 
 To discover moments from a long source with Gemini first (requires `GEMINI_API_KEY`):
@@ -78,7 +80,7 @@ py -3.12 pipeline.py "RAW/stream.mp4" --discover --finder-args --top 3 --min-sco
 
 Optional per-clip data is matched by filename stem. For a clip named `clip_01_funny_8_00h00m20s.mp4`, put its word-timing JSON at `edit_data/captions/clip_01_funny_8_00h00m20s.json` and its effects cue JSON at `edit_data/effects/clip_01_funny_8_00h00m20s.json`. See `examples/captions.example.json` and `examples/effects.example.json` for the expected formats. The pipeline never fabricates a transcript; absent optional files cause those stages to be skipped.
 
-`--dry-run` prints the command plan without executing the editing tools. With `--discover`, it can only show the discovery command because the downstream clip list does not exist until discovery runs. Outputs and a `pipeline_manifest.json` are written under `Done/pipeline` by default. Inspect every final export manually before publishing.
+`--dry-run` prints the command plan without executing the editing tools. With `--discover`, it can only show the discovery command because the downstream clip list does not exist until discovery runs. Outputs and a `pipeline_manifest.json` are written under `Done/pipeline` by default. Each clip also gets a `stage_manifest.json` checkpoint. Add `--resume` to reuse a completed stage only when its command, input file signatures, and output file signature still match; changed inputs, changed settings, missing outputs, or edited outputs trigger a rerun. Failed stages are recorded so you can diagnose where the run stopped. Inspect every final export manually before publishing.
 
 ## Suggested manual workflow
 
