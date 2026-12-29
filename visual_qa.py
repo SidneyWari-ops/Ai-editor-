@@ -118,6 +118,8 @@ def inspect_video(video: Path, sample_count: int = 12, scan_fps: float = 2.0,
         "passed": True,
     }
     if contact_sheet:
+        if not thumbnails:
+            raise RuntimeError("No representative frames were available for the contact sheet.")
         columns = 3
         rows = math.ceil(len(thumbnails) / columns)
         sheet = np.zeros((rows * 414, columns * 216, 3), dtype=np.uint8)
