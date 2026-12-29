@@ -142,7 +142,7 @@ def process_clip(clip: Path, output_dir: Path, report: Path | None, args, dry_ru
     cmd = [sys.executable, str(ROOT / "media_qa.py"), str(current), "--json", str(qa_json),
            "--min-width", str(qa_width), "--min-height", str(qa_height)]
     if args.scan_events:
-        cmd.append("--scan-events")
+        cmd += ["--scan-events", "--scan-audio-levels"]
     if args.allow_no_audio:
         cmd.append("--allow-no-audio")
     run_step(f"Final technical QA {clip.name}", cmd, dry_run)
