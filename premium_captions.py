@@ -16,20 +16,20 @@ Words JSON: [{"w": "word", "s": sec, "e": sec}, ...]; entries with "lang" != "en
 
 USAGE
   # captions for a window of the source (word time + offset = track time)
-  python tools/premium_captions.py render words_C.json -o caps.mov --offset -160 --dur 6
+  python premium_captions.py render words_C.json -o caps.mov --offset -160 --dur 6
   # captions for a cut edit: a map of source spans that were concatenated (optional speed per span)
-  python tools/premium_captions.py render words_C.json -o caps.mov --map "[[144.31,150.2],[152.0,160.5,1.1]]"
+  python premium_captions.py render words_C.json -o caps.mov --map "[[144.31,150.2],[152.0,160.5,1.1]]"
        (--map also accepts a path to a JSON file with the same list)
   options: --y 1180 (caption centre; 960 = the seam of a stacked layout)  --size 92  --max-w 940
            --emph "CRAZY,BACKFLIP,PUSH-UPS,ROBOT"  --accent "#FFE100"  --max-words 3  --gap 0.35
            --hook "ROBOT COPIES|SPEED'S EVERY MOVE" --hook-accent ROBOT --hook-dur 2.6   (adds a hook title to the track)
            --png-dir DIR (PNG sequence instead of .mov)  --keep-zh  --fps 30  --w 1080 --h 1920
   # hook title alone (own transparent track)
-  python tools/premium_captions.py hook "ROBOT COPIES|SPEED'S EVERY MOVE" --accent ROBOT --dur 2.6 -o hook.mov
+  python premium_captions.py hook "ROBOT COPIES|SPEED'S EVERY MOVE" --accent ROBOT --dur 2.6 -o hook.mov
   # burn one or more overlay tracks onto a video (audio copied)
-  python tools/premium_captions.py burn video.mp4 caps.mov [hook.mov ...] -o final.mp4
+  python premium_captions.py burn video.mp4 caps.mov [hook.mov ...] -o final.mp4
   # print the ffmpeg overlay command for a PNG sequence
-  python tools/premium_captions.py burn video.mp4 DIR/%05d.png -o final.mp4 --print
+  python premium_captions.py burn video.mp4 DIR/%05d.png -o final.mp4 --print
 
 Safe zone (TikTok): nothing below y = H-320, nothing right of x = W-140. Wide pages shift left to stay clear of the
 button column rather than overlap it; the hard max width is min(--max-w, safe box width = 890 px).
