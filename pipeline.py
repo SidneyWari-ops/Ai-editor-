@@ -51,16 +51,21 @@ def run_step(label: str, command: list[str], dry_run: bool = False) -> None:
 
 
 def run_stage(label: str, command: list[str], output: Path, inputs: list[Path],
-              state: dict, state_path: Path, resume: bool, dry_run: bool = False) -> bool:
+              state: dict, state_path: Path, resume: bool, dry_run: bool = False,
+              extra_outputs: list[Path] | None = None) -> bool:
     """Run one stage, or reuse its output only when command and input signatures still match."""
     fingerprint = stage_fingerprint(command, inputs)
     stages = state.setdefault("stages", {})
     previous = stages.get(label, {})
+    extra_outputs = extra_outputs or []
+    extra_signatures = {str(path): file_signature(path) for path in extra_outputs}
     reusable = (
         resume and previous.get("status") == "completed"
         and previous.get("fingerprint") == fingerprint
         and output.is_file() and output.stat().st_size > 0
         and previous.get("output_signature") == file_signature(output)
+        and previous.get("extra_output_signatures", {}) == extra_signatures
+        and all(path.is_file() and path.stat().st_size > 0 for path in extra_outputs)
     )
     print(f"\n== {label} ==")
     print(subprocess.list2cmdline(command))
@@ -79,9 +84,13 @@ def run_stage(label: str, command: list[str], output: Path, inputs: list[Path],
             raise PipelineError(f"{label} failed with exit code {result.returncode}")
         if not output.is_file() or output.stat().st_size <= 0:
             raise PipelineError(f"{label} reported success but did not create a non-empty output: {output}")
+        missing_extra = [str(path) for path in extra_outputs if not path.is_file() or path.stat().st_size <= 0]
+        if missing_extra:
+            raise PipelineError(f"{label} did not create required output(s): " + ", ".join(missing_extra))
         stages[label].update({"status": "completed",
                               "completed_utc": datetime.now(timezone.utc).isoformat(),
-                              "output_signature": file_signature(output)})
+                              "output_signature": file_signature(output),
+                              "extra_output_signatures": {str(path): file_signature(path) for path in extra_outputs}})
         atomic_json(state_path, state)
         return False
     except Exception as exc:
@@ -96,7 +105,7 @@ def require_tools(discover: bool = False, check_ffmpeg: bool = True, transcribe:
         missing = [name for name in ("ffmpeg", "ffprobe") if shutil.which(name) is None]
         if missing:
             raise PipelineError("Missing required executable(s) on PATH: " + ", ".join(missing))
-    required = ["auto_reframe.py", "hook_title.py", "premium_captions.py", "meme_fx.py", "media_qa.py", "editorial_qa.py"]
+    required = ["auto_reframe.py", "hook_title.py", "premium_captions.py", "meme_fx.py", "media_qa.py", "editorial_qa.py", "visual_qa.py"]
     if discover:
         required.append("clip_finder.py")
     if transcribe:
@@ -224,12 +233,23 @@ def process_clip(clip: Path, output_dir: Path, report: Path | None, args, dry_ru
     run_stage("editorial_qa", editorial_cmd, editorial_json, editorial_inputs,
               state, state_path, args.resume, dry_run)
     steps.append({"stage": "editorial_qa", "report": str(editorial_json)})
+
+    visual_json = output_dir / f"{stem}_visual_qa.json"
+    contact_sheet = output_dir / f"{stem}_visual_contact_sheet.jpg"
+    visual_cmd = [sys.executable, str(ROOT / "visual_qa.py"), str(current),
+                  "--json", str(visual_json), "--contact-sheet", str(contact_sheet),
+                  "--samples", str(args.visual_samples), "--scan-fps", str(args.visual_scan_fps)]
+    run_stage("visual_qa", visual_cmd, visual_json, [current],
+              state, state_path, args.resume, dry_run, extra_outputs=[contact_sheet])
+    steps.append({"stage": "visual_qa", "report": str(visual_json),
+                  "contact_sheet": str(contact_sheet)})
     state["updated_utc"] = datetime.now(timezone.utc).isoformat()
     if not dry_run:
         atomic_json(state_path, state)
     return {"source": str(clip), "final": str(current), "steps": steps,
             "qa_report": str(qa_json), "editorial_qa_report": str(editorial_json),
-            "stage_manifest": str(state_path)}
+            "stage_manifest": str(state_path), "visual_qa_report": str(visual_json),
+            "visual_contact_sheet": str(contact_sheet)}
 
 
 def probe_duration(path: Path) -> float:
@@ -257,6 +277,8 @@ def main() -> int:
     ap.add_argument("--transcription-language", default="en", help="language code or auto")
     ap.add_argument("--transcription-device", choices=["cpu", "cuda"], default="cpu")
     ap.add_argument("--transcription-compute-type", default="int8")
+    ap.add_argument("--visual-samples", type=int, default=12)
+    ap.add_argument("--visual-scan-fps", type=float, default=2.0)
     ap.add_argument("--effects-dir", type=Path)
     ap.add_argument("--scan-events", action="store_true")
     ap.add_argument("--allow-no-audio", action="store_true")
@@ -271,6 +293,8 @@ def main() -> int:
         ap.error("--transcribe requires --captions-dir")
     if args.hook_text and args.discover:
         ap.error("--hook-text is for a single clip; discovery titles come from the clip_finder report")
+    if args.visual_samples < 1 or args.visual_scan_fps <= 0:
+        ap.error("--visual-samples must be positive and --visual-scan-fps must be greater than zero")
     if args.layout == "split" and not 0.1 < args.split < 0.9:
         ap.error("--split must be between 0.1 and 0.9")
     try:

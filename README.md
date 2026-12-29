@@ -15,6 +15,7 @@ A local-first toolkit for turning long-form creator and gaming footage into shor
 - `meme_fx.py` — applies cue-based visual effects, overlays, and sound effects.
 - `make_sfx.py` — creates or processes sound-effect assets.
 - `media_qa.py` — checks exported video metadata and optionally scans for black frames, silence, integrated loudness (LUFS), and true peak (dBTP).
+- `visual_qa.py` — samples frames for dark/soft/near-static segments and creates a contact sheet for human review.
 - `editorial_qa.py` — checks word-caption cue timing, chronological ordering, overlaps, long gaps, average reading pace, and optionally measures leading silence; it does not claim to judge semantic hook/payoff quality.
 - `pipeline.py` — orchestrates clip discovery (optional), reframing, hook titles, optional captions/effects, and final technical QA.
 
@@ -97,7 +98,7 @@ py -3.12 pipeline.py "RAW/stream.mp4" --discover --finder-args --top 3 --min-sco
 
 Optional per-clip data is matched by filename stem. For a clip named `clip_01_funny_8_00h00m20s.mp4`, put its word-timing JSON at `edit_data/captions/clip_01_funny_8_00h00m20s.json` and its effects cue JSON at `edit_data/effects/clip_01_funny_8_00h00m20s.json`. See `examples/captions.example.json` and `examples/effects.example.json` for the expected formats. Without `--transcribe`, the pipeline never fabricates a transcript and absent optional files cause those stages to be skipped. With `--transcribe`, missing caption JSON is generated locally before the caption render stage.
 
-`--dry-run` prints the command plan without executing the editing tools. With `--discover`, it can only show the discovery command because the downstream clip list does not exist until discovery runs. Outputs and a `pipeline_manifest.json` are written under `Done/pipeline` by default. Each clip also gets a `stage_manifest.json` checkpoint. Add `--resume` to reuse a completed stage only when its command, input file signatures, and output file signature still match; changed inputs, changed settings, missing outputs, or edited outputs trigger a rerun. Failed stages are recorded so you can diagnose where the run stopped. Inspect every final export manually before publishing.
+`--dry-run` prints the command plan without executing the editing tools. With `--discover`, it can only show the discovery command because the downstream clip list does not exist until discovery runs. Outputs, a `pipeline_manifest.json`, a visual QA JSON report, and a sampled-frame contact sheet are written under `Done/pipeline` by default. Each clip also gets a `stage_manifest.json` checkpoint. Add `--resume` to reuse a completed stage only when its command, input file signatures, and output file signature still match; changed inputs, changed settings, missing outputs, or edited outputs trigger a rerun. Failed stages are recorded so you can diagnose where the run stopped. Inspect every final export manually before publishing.
 
 ## Suggested manual workflow
 
@@ -114,7 +115,7 @@ Standalone CLIs remain available; `pipeline.py` is an orchestration layer, not a
 
 - Keep source media separate from generated output; never overwrite originals.
 - Treat model-generated clip scores and captions as suggestions, not final editorial decisions.
-- Run `media_qa.py` for a repeatable technical check of dimensions, frame rate, audio presence, duration, and file integrity. Use `--scan-events` to flag long black frames and silence and report measured integrated loudness (LUFS) and true peak (dBTP). These checks do not assess semantic editorial quality or prove that the audio mix is good. `editorial_qa.py` can flag malformed/overlapping/late caption cues, large caption gaps, and (when `--scan-events` is enabled) excessive leading silence. It also warns when average caption pace exceeds 5.5 words/second by default (tunable with `--max-reading-speed`). It cannot verify that captions match speech, inspect visual readability/safe areas, or judge whether a hook/payoff is compelling.
+- Run `media_qa.py` for a repeatable technical check of dimensions, frame rate, audio presence, duration, and file integrity. Use `--scan-events` to flag long black frames and silence and report measured integrated loudness (LUFS) and true peak (dBTP). These checks do not assess semantic editorial quality or prove that the audio mix is good. `editorial_qa.py` can flag malformed/overlapping/late caption cues, large caption gaps, and (when `--scan-events` is enabled) excessive leading silence. It also warns when average caption pace exceeds 5.5 words/second by default (tunable with `--max-reading-speed`). It cannot verify that captions match speech, inspect visual readability/safe areas, or judge whether a hook/payoff is compelling. `visual_qa.py` flags dark frames, low-sharpness frames and long near-static runs, then creates a contact sheet; it does not OCR captions or automatically detect text collisions, face obstruction or safe-area violations.
 - Loudness normalization alone does not prove a mix is clean or captions are platform-safe.
 - Store credentials in environment variables or a local secrets manager, never in source files.
 
