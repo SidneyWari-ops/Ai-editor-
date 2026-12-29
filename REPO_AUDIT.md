@@ -10,6 +10,9 @@ The repository has real reusable components and a meaningful editing knowledge b
 
 ## Confirmed findings
 
+### P1 — Correct repository metadata
+- GitHub repository metadata currently describes an MCP server and Blender integration for procedural 3D village environments. The inspected tracked files instead describe a short-form video editing toolkit. Update the GitHub description/topics so discovery and onboarding match the actual project.
+
 ### P0 — Resolve configuration and credential risks
 - `.mcp.json` contains a literal placeholder for a GitHub personal access token. It is not a working configuration and should remain a placeholder; users must provide credentials outside version control.
 - `set-gemini-key.bat` uses Windows `setx`, which persists the supplied key in the user's environment. Prefer session-only setup by default and document persistent setup as an explicit choice. Never commit a real key.
