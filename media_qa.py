@@ -83,7 +83,7 @@ def scan_loudness(path: Path) -> dict:
                             encoding="utf-8", errors="replace")
     if result.returncode:
         raise RuntimeError(result.stderr[-2000:] or "FFmpeg loudness scan failed")
-    match = re.search(r'\\{\\s*"input_i".*?\\}', result.stderr, re.S)
+    match = re.search(r'\{\s*"input_i".*?\}', result.stderr, re.S)
     if not match:
         raise RuntimeError("FFmpeg loudnorm did not return its measurement JSON")
     data = json.loads(match.group(0))
