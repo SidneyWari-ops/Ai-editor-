@@ -239,7 +239,8 @@ def process_clip(clip: Path, output_dir: Path, report: Path | None, args, dry_ru
         atomic_json(state_path, state)
     return {"source": str(clip), "final": str(current), "steps": steps,
             "qa_report": str(qa_json), "editorial_qa_report": str(editorial_json),
-            "stage_manifest": str(state_path), "visual_qa_report": str(visual_json),\n            "visual_contact_sheet": str(contact_sheet)}
+            "stage_manifest": str(state_path), "visual_qa_report": str(visual_json),
+            "visual_contact_sheet": str(contact_sheet)}
 
 
 def probe_duration(path: Path) -> float:
@@ -266,7 +267,9 @@ def main() -> int:
     ap.add_argument("--transcription-model", default="base")
     ap.add_argument("--transcription-language", default="en", help="language code or auto")
     ap.add_argument("--transcription-device", choices=["cpu", "cuda"], default="cpu")
-    ap.add_argument("--transcription-compute-type", default="int8")\n    ap.add_argument("--visual-samples", type=int, default=12)\n    ap.add_argument("--visual-scan-fps", type=float, default=2.0)
+    ap.add_argument("--transcription-compute-type", default="int8")
+    ap.add_argument("--visual-samples", type=int, default=12)
+    ap.add_argument("--visual-scan-fps", type=float, default=2.0)
     ap.add_argument("--effects-dir", type=Path)
     ap.add_argument("--scan-events", action="store_true")
     ap.add_argument("--allow-no-audio", action="store_true")
@@ -281,7 +284,8 @@ def main() -> int:
         ap.error("--transcribe requires --captions-dir")
     if args.hook_text and args.discover:
         ap.error("--hook-text is for a single clip; discovery titles come from the clip_finder report")
-    if args.visual_samples < 1 or args.visual_scan_fps <= 0:\n        ap.error("--visual-samples must be positive and --visual-scan-fps must be greater than zero")\n    if args.layout == "split" and not 0.1 < args.split < 0.9:
+    if args.visual_samples < 1 or args.visual_scan_fps <= 0:
+        ap.error("--visual-samples must be positive and --visual-scan-fps must be greater than zero")
         ap.error("--split must be between 0.1 and 0.9")
     try:
         require_tools(args.discover, check_ffmpeg=not args.dry_run, transcribe=args.transcribe)
