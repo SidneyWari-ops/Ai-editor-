@@ -27,8 +27,8 @@ import sys
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_RUBRIC = Path(__file__).resolve().parent / "clip_rubric.md"
+ROOT = Path(__file__).resolve().parent
+DEFAULT_RUBRIC = ROOT / "clip_rubric.md"
 MOMENT_TYPES = ["funny", "rage", "hype", "hot_take", "clip_farming", "roast", "fail", "clutch",
                 "drama", "wholesome", "other"]
 
