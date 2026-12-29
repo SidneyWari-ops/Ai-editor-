@@ -91,7 +91,7 @@ def opening_silence(path: Path, threshold_db: float = -45.0) -> float | None:
                             encoding="utf-8", errors="replace")
     if result.returncode:
         raise RuntimeError(result.stderr[-1500:] or "FFmpeg silence scan failed")
-    match = re.search(r"silence_start: 0(?:\.0+)?\\s*\\n.*?silence_end: ([\\d.]+)", result.stderr, re.S)
+    match = re.search(r"silence_start: 0(?:\.0+)?\s*\n.*?silence_end: ([\d.]+)", result.stderr, re.S)
     return float(match.group(1)) if match else 0.0
 
 
