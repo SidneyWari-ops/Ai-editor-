@@ -87,3 +87,25 @@ class PipelineTests(unittest.TestCase):
                 reused = pipeline.run_stage("render", command, output, [source],
                                             state, manifest, resume=True)
             self.assertFalse(reused)
+
+    def test_stage_reruns_if_output_missing_even_with_matching_fingerprint(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source, output, manifest = root / "in.mp4", root / "out.mp4", root / "stage.json"
+            source.write_bytes(b"source")
+            command = ["python", "tool.py", str(source), "--out", str(output)]
+            fingerprint = pipeline.stage_fingerprint(command, [source])
+            state = {"stages": {"render": {"status": "completed", "fingerprint": fingerprint}}}
+            with patch.object(pipeline.subprocess, "run") as run:
+                def create_output(*args, **kwargs):
+                    output.write_bytes(b"rendered")
+                    return type("Result", (), {"returncode": 0})()
+                run.side_effect = create_output
+                reused = pipeline.run_stage("render", command, output, [source],
+                                            state, manifest, resume=True)
+            self.assertFalse(reused)
+            self.assertEqual(state["stages"]["render"]["status"], "completed")
+
+
+if __name__ == "__main__":
+    unittest.main()
