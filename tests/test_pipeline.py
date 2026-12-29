@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -34,6 +35,56 @@ class PipelineTests(unittest.TestCase):
         with patch("sys.argv", ["pipeline.py", "missing.mp4"]):
             with self.assertRaises(SystemExit):
                 pipeline.main()
+
+    def test_stage_resume_requires_matching_fingerprint_and_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source, output, manifest = root / "in.mp4", root / "out.mp4", root / "stage.json"
+            source.write_bytes(b"source")
+            output.write_bytes(b"rendered")
+            command = ["python", "tool.py", str(source), "--out", str(output)]
+            fingerprint = pipeline.stage_fingerprint(command, [source])
+            state = {"stages": {"render": {"status": "completed", "fingerprint": fingerprint}}}
+            pipeline.atomic_json(manifest, state)
+            with patch.object(pipeline.subprocess, "run") as run:
+                reused = pipeline.run_stage("render", command, output, [source],
+                                            state, manifest, resume=True)
+            self.assertTrue(reused)
+            run.assert_not_called()
+
+    def test_stage_reruns_when_input_changes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source, output, manifest = root / "in.mp4", root / "out.mp4", root / "stage.json"
+            source.write_bytes(b"source")
+            output.write_bytes(b"rendered")
+            command = ["python", "tool.py", str(source), "--out", str(output)]
+            state = {"stages": {"render": {"status": "completed", "fingerprint": "stale"}}}
+            with patch.object(pipeline.subprocess, "run") as run:
+                run.return_value.returncode = 1
+                with self.assertRaises(pipeline.PipelineError):
+                    pipeline.run_stage("render", command, output, [source],
+                                       state, manifest, resume=True)
+            self.assertEqual(state["stages"]["render"]["status"], "failed")
+
+    def test_stage_reruns_if_output_missing_even_with_matching_fingerprint(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source, output, manifest = root / "in.mp4", root / "out.mp4", root / "stage.json"
+            source.write_bytes(b"source")
+            command = ["python", "tool.py", str(source), "--out", str(output)]
+            fingerprint = pipeline.stage_fingerprint(command, [source])
+            state = {"stages": {"render": {"status": "completed", "fingerprint": fingerprint}}}
+            with patch.object(pipeline.subprocess, "run") as run:
+                run.return_value.returncode = 0
+                def create_output(*args, **kwargs):
+                    output.write_bytes(b"rendered")
+                    return run.return_value
+                run.side_effect = create_output
+                reused = pipeline.run_stage("render", command, output, [source],
+                                            state, manifest, resume=True)
+            self.assertFalse(reused)
+            self.assertEqual(state["stages"]["render"]["status"], "completed")
 
 
 if __name__ == "__main__":
