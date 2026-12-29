@@ -20,7 +20,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent
 DEFAULT_MODEL = ROOT / "assets" / "models" / "face_detection_yunet_2023mar.onnx"
 
 
