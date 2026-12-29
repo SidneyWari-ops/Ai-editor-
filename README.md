@@ -14,7 +14,8 @@ A local-first toolkit for turning long-form creator and gaming footage into shor
 - `zoom_box.py` — creates timed punch-in zooms from selected source-frame coordinates.
 - `meme_fx.py` — applies cue-based visual effects, overlays, and sound effects.
 - `make_sfx.py` — creates or processes sound-effect assets.
-- `media_qa.py` — checks exported video metadata and optionally scans for black frames, silence, integrated loudness (LUFS), and true peak (dBTP). frames for dark/soft/near-static segments and creates a contact sheet for human review.
+- `media_qa.py` — checks exported video metadata and optionally scans for black frames, silence, integrated loudness (LUFS), and true peak (dBTP).
+- `visual_qa.py` — samples frames for dark/soft/near-static segments and creates a contact sheet for human review.
 - `visual_qa.py` — samples frames for dark/soft/near-static segments and creates a contact sheet for human review.
 - `editorial_qa.py` — checks word-caption cue timing, chronological ordering, overlaps, long gaps, average reading pace, and optionally measures leading silence; it does not claim to judge semantic hook/payoff quality.
 - `pipeline.py` — orchestrates clip discovery (optional), reframing, hook titles, optional captions/effects, and final technical QA.
