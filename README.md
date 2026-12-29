@@ -8,6 +8,7 @@ A local-first toolkit for turning long-form creator and gaming footage into shor
 
 - `clip_finder.py` — scans a source video in overlapping windows, asks a Gemini model to score potential moments, caches verdicts, and cuts selected clips with FFmpeg.
 - `auto_reframe.py` — detects faces and generates a vertical crop path / reframed video.
+- `transcribe.py` — optional local faster-whisper transcription that emits word-timed JSON compatible with `premium_captions.py`.
 - `premium_captions.py` — renders styled caption overlays.
 - `hook_title.py` — adds hook/title overlays.
 - `zoom_box.py` — creates timed punch-in zooms from selected source-frame coordinates.
@@ -54,6 +55,22 @@ py -3.12 media_qa.py --help
 py -3.12 pipeline.py --help
 ```
 
+### Optional automatic captions (local transcription)
+
+Install the optional speech-to-text backend once:
+
+```powershell
+py -3.12 -m pip install -r requirements-transcription.txt
+```
+
+Then generate word-timed captions for a clip and burn them into the edit:
+
+```powershell
+py -3.12 pipeline.py "RAW/clip.mp4" --captions-dir edit_data/captions --transcribe
+```
+
+The default is the `base` Whisper model on CPU with English decoding. The first run downloads the selected model. Use `--transcription-model small` for a potentially more accurate but slower model, or `--transcription-language auto` for language detection. CUDA can be selected with `--transcription-device cuda` when the local faster-whisper/CUDA environment is configured. Existing caption JSON is preserved; transcription only creates a missing file. Review and correct the transcript before publishing because speech recognition can mishear names, slang, overlapping speakers and game audio.
+
 For Gemini, set the key for the current PowerShell session:
 
 ```powershell
@@ -78,7 +95,7 @@ To discover moments from a long source with Gemini first (requires `GEMINI_API_K
 py -3.12 pipeline.py "RAW/stream.mp4" --discover --finder-args --top 3 --min-score 8
 ```
 
-Optional per-clip data is matched by filename stem. For a clip named `clip_01_funny_8_00h00m20s.mp4`, put its word-timing JSON at `edit_data/captions/clip_01_funny_8_00h00m20s.json` and its effects cue JSON at `edit_data/effects/clip_01_funny_8_00h00m20s.json`. See `examples/captions.example.json` and `examples/effects.example.json` for the expected formats. The pipeline never fabricates a transcript; absent optional files cause those stages to be skipped.
+Optional per-clip data is matched by filename stem. For a clip named `clip_01_funny_8_00h00m20s.mp4`, put its word-timing JSON at `edit_data/captions/clip_01_funny_8_00h00m20s.json` and its effects cue JSON at `edit_data/effects/clip_01_funny_8_00h00m20s.json`. See `examples/captions.example.json` and `examples/effects.example.json` for the expected formats. Without `--transcribe`, the pipeline never fabricates a transcript and absent optional files cause those stages to be skipped. With `--transcribe`, missing caption JSON is generated locally before the caption render stage.
 
 `--dry-run` prints the command plan without executing the editing tools. With `--discover`, it can only show the discovery command because the downstream clip list does not exist until discovery runs. Outputs and a `pipeline_manifest.json` are written under `Done/pipeline` by default. Each clip also gets a `stage_manifest.json` checkpoint. Add `--resume` to reuse a completed stage only when its command, input file signatures, and output file signature still match; changed inputs, changed settings, missing outputs, or edited outputs trigger a rerun. Failed stages are recorded so you can diagnose where the run stopped. Inspect every final export manually before publishing.
 
