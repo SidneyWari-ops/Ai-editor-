@@ -96,7 +96,7 @@ def require_tools(discover: bool = False, check_ffmpeg: bool = True, transcribe:
         missing = [name for name in ("ffmpeg", "ffprobe") if shutil.which(name) is None]
         if missing:
             raise PipelineError("Missing required executable(s) on PATH: " + ", ".join(missing))
-    required = ["auto_reframe.py", "hook_title.py", "premium_captions.py", "meme_fx.py", "media_qa.py", "editorial_qa.py"]
+    required = ["auto_reframe.py", "hook_title.py", "premium_captions.py", "meme_fx.py", "media_qa.py", "editorial_qa.py", "visual_qa.py"]
     if discover:
         required.append("clip_finder.py")
     if transcribe:
@@ -224,12 +224,22 @@ def process_clip(clip: Path, output_dir: Path, report: Path | None, args, dry_ru
     run_stage("editorial_qa", editorial_cmd, editorial_json, editorial_inputs,
               state, state_path, args.resume, dry_run)
     steps.append({"stage": "editorial_qa", "report": str(editorial_json)})
+
+    visual_json = output_dir / f"{stem}_visual_qa.json"
+    contact_sheet = output_dir / f"{stem}_visual_contact_sheet.jpg"
+    visual_cmd = [sys.executable, str(ROOT / "visual_qa.py"), str(current),
+                  "--json", str(visual_json), "--contact-sheet", str(contact_sheet),
+                  "--samples", str(args.visual_samples), "--scan-fps", str(args.visual_scan_fps)]
+    run_stage("visual_qa", visual_cmd, visual_json, [current],
+              state, state_path, args.resume, dry_run)
+    steps.append({"stage": "visual_qa", "report": str(visual_json),
+                  "contact_sheet": str(contact_sheet)})
     state["updated_utc"] = datetime.now(timezone.utc).isoformat()
     if not dry_run:
         atomic_json(state_path, state)
     return {"source": str(clip), "final": str(current), "steps": steps,
             "qa_report": str(qa_json), "editorial_qa_report": str(editorial_json),
-            "stage_manifest": str(state_path)}
+            "stage_manifest": str(state_path), "visual_qa_report": str(visual_json),\n            "visual_contact_sheet": str(contact_sheet)}
 
 
 def probe_duration(path: Path) -> float:
@@ -256,7 +266,7 @@ def main() -> int:
     ap.add_argument("--transcription-model", default="base")
     ap.add_argument("--transcription-language", default="en", help="language code or auto")
     ap.add_argument("--transcription-device", choices=["cpu", "cuda"], default="cpu")
-    ap.add_argument("--transcription-compute-type", default="int8")
+    ap.add_argument("--transcription-compute-type", default="int8")\n    ap.add_argument("--visual-samples", type=int, default=12)\n    ap.add_argument("--visual-scan-fps", type=float, default=2.0)
     ap.add_argument("--effects-dir", type=Path)
     ap.add_argument("--scan-events", action="store_true")
     ap.add_argument("--allow-no-audio", action="store_true")
@@ -271,7 +281,7 @@ def main() -> int:
         ap.error("--transcribe requires --captions-dir")
     if args.hook_text and args.discover:
         ap.error("--hook-text is for a single clip; discovery titles come from the clip_finder report")
-    if args.layout == "split" and not 0.1 < args.split < 0.9:
+    if args.visual_samples < 1 or args.visual_scan_fps <= 0:\n        ap.error("--visual-samples must be positive and --visual-scan-fps must be greater than zero")\n    if args.layout == "split" and not 0.1 < args.split < 0.9:
         ap.error("--split must be between 0.1 and 0.9")
     try:
         require_tools(args.discover, check_ffmpeg=not args.dry_run, transcribe=args.transcribe)
