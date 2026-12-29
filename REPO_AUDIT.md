@@ -24,8 +24,9 @@ The repository has real reusable components and a meaningful editing knowledge b
 - Decide on one canonical layout, then update imports, examples, and scripts together. Until then, documentation must describe the current root-level layout accurately.
 
 ### P1 — Establish reproducible dependencies and tests
-- No `requirements.txt`, `pyproject.toml`, lockfile, or test directory was present in the inspected tree.
-- Tools rely on different external packages and command-line binaries. A single unverified dependency list could create conflicts; first inventory imports, then define tool-specific extras or dependency groups.
+- Added `requirements.txt` for the currently observed Python imports and `tests/test_clip_finder.py` for standard-library unit coverage of the clip-window and merge logic.
+- The dependency list is a first-pass shared manifest, not a fully pinned lockfile. FFmpeg/FFprobe remain external system dependencies.
+- The tests have been added but have not been executed in this remote GitHub session; a local Windows run is still required.
 - Add smoke tests for argument parsing, input validation, path handling, cache parsing, and FFmpeg command construction. Add small fixture media for safe integration tests.
 
 ### P1 — Add a unified pipeline only after contracts are explicit
@@ -34,9 +35,9 @@ The repository has real reusable components and a meaningful editing knowledge b
 - The orchestrator should call existing tools and preserve their CLI use; it should not duplicate their processing logic.
 
 ### P2 — Consolidate knowledge carefully
-- `ugc-video-ad-recipe.md` and `ugc_ad_recipe_artifact.md` have the same Git blob SHA and are exact duplicate content.
-- There are multiple UGC-related documents, general editing recipes, platform research, and growth-claim references. Do not delete overlapping documents until their unique material is mapped.
-- Separate evergreen editing principles from time-sensitive platform claims. Date claims, record their source, and mark uncertain/unverified claims as hypotheses.
+- Added `KNOWLEDGE_INDEX.md` to identify primary references and require evidence labels for claims.
+- Replaced the duplicate `ugc_ad_recipe_artifact.md` body with a compatibility pointer to `ugc-video-ad-recipe.md`; the original canonical recipe remains unchanged.
+- `ai-editor-knowledge-base.md` includes precise algorithm and monetization claims that are not substantiated within the document. The index flags them as hypotheses pending primary-source verification.
 
 ### P2 — Improve delivery QA
 A future QA stage should inspect:
@@ -69,11 +70,12 @@ Keep source footage and private deliverables outside the repository or in ignore
 
 1. Keep this branch isolated; do not push changes directly to `main`.
 2. Add ignore rules and a truthful README (completed in this branch).
-3. Inventory imports and external binaries; create dependency groups only after checking actual imports.
-4. Fix path assumptions and add smoke tests.
-5. Consolidate duplicate/overlapping knowledge with a source map and claim validation.
-6. Add an orchestrator and automated technical QA.
-7. Test on representative footage and compare outputs before proposing a merge.
+3. Inventory imports and external binaries; add a first-pass requirements manifest (completed; pinning and clean-install validation remain).
+4. Fix root path assumptions in the clip finder, auto-reframe, SFX generator, and meme FX tool (completed; runtime verification remains).
+5. Add smoke tests and run them locally (tests added; execution remains outstanding).
+6. Consolidate overlapping knowledge with a source map and claim validation (index and compatibility pointer added; claim-by-claim external verification remains).
+7. Add an orchestrator and automated technical QA.
+8. Test on representative footage and compare outputs before proposing a merge.
 
 ## Acceptance criteria
 
