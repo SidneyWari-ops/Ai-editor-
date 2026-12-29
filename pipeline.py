@@ -45,10 +45,13 @@ def run_step(label: str, command: list[str], dry_run: bool = False) -> None:
         raise PipelineError(f"{label} failed with exit code {result.returncode}")
 
 
-def require_tools(discover: bool = False) -> None:
-    missing = [name for name in ("ffmpeg", "ffprobe") if shutil.which(name) is None]
-    if missing:
-        raise PipelineError("Missing required executable(s) on PATH: " + ", ".join(missing))
+def require_tools(discover: bool = False, check_ffmpeg: bool = True) -> None:
+    # A dry run only prints the command plan; it should not require the external
+    # media binaries to be installed on the machine generating that plan.
+    if check_ffmpeg:
+        missing = [name for name in ("ffmpeg", "ffprobe") if shutil.which(name) is None]
+        if missing:
+            raise PipelineError("Missing required executable(s) on PATH: " + ", ".join(missing))
     required = ["auto_reframe.py", "hook_title.py", "premium_captions.py", "meme_fx.py", "media_qa.py", "editorial_qa.py"]
     if discover:
         required.append("clip_finder.py")
@@ -194,7 +197,7 @@ def main() -> int:
     if args.layout == "split" and not 0.1 < args.split < 0.9:
         ap.error("--split must be between 0.1 and 0.9")
     try:
-        require_tools(args.discover)
+        require_tools(args.discover, check_ffmpeg=not args.dry_run)
         work = args.out.resolve()
         work.mkdir(parents=True, exist_ok=True)
         report = None
