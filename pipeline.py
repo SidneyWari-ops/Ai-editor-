@@ -241,7 +241,6 @@ def process_clip(clip: Path, output_dir: Path, report: Path | None, args, dry_ru
                   "--samples", str(args.visual_samples), "--scan-fps", str(args.visual_scan_fps)]
     run_stage("visual_qa", visual_cmd, visual_json, [current],
               state, state_path, args.resume, dry_run, extra_outputs=[contact_sheet])
-              state, state_path, args.resume, dry_run)
     steps.append({"stage": "visual_qa", "report": str(visual_json),
                   "contact_sheet": str(contact_sheet)})
     state["updated_utc"] = datetime.now(timezone.utc).isoformat()
