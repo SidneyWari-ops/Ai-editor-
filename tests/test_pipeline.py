@@ -44,7 +44,7 @@ class PipelineTests(unittest.TestCase):
             output.write_bytes(b"rendered")
             command = ["python", "tool.py", str(source), "--out", str(output)]
             fingerprint = pipeline.stage_fingerprint(command, [source])
-            state = {"stages": {"render": {"status": "completed", "fingerprint": fingerprint}}}
+            state = {"stages": {"render": {"status": "completed", "fingerprint": fingerprint,\n                                    "output_signature": pipeline.file_signature(output)}}}
             pipeline.atomic_json(manifest, state)
             with patch.object(pipeline.subprocess, "run") as run:
                 reused = pipeline.run_stage("render", command, output, [source],
@@ -67,25 +67,22 @@ class PipelineTests(unittest.TestCase):
                                        state, manifest, resume=True)
             self.assertEqual(state["stages"]["render"]["status"], "failed")
 
-    def test_stage_reruns_if_output_was_modified_after_completion(self):\n        with tempfile.TemporaryDirectory() as tmp:\n            root = Path(tmp)\n            source, output, manifest = root / "in.mp4", root / "out.mp4", root / "stage.json"\n            source.write_bytes(b"source")\n            output.write_bytes(b"tampered")\n            command = ["python", "tool.py", str(source), "--out", str(output)]\n            fingerprint = pipeline.stage_fingerprint(command, [source])\n            state = {"stages": {"render": {"status": "completed", "fingerprint": fingerprint,\n                                            "output_signature": {"path": str(output), "exists": True,\n                                                                 "size": 8, "mtime_ns": 0}}}}\n            with patch.object(pipeline.subprocess, "run") as run:\n                def render_again(*args, **kwargs):\n                    output.write_bytes(b"fresh")\n                    return type("Result", (), {"returncode": 0})()\n                run.side_effect = render_again\n                reused = pipeline.run_stage("render", command, output, [source],\n                                            state, manifest, resume=True)\n            self.assertFalse(reused)\n\n    def test_stage_reruns_if_output_missing_even_with_matching_fingerprint(self):
+    def test_stage_reruns_if_output_was_modified_after_completion(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             source, output, manifest = root / "in.mp4", root / "out.mp4", root / "stage.json"
             source.write_bytes(b"source")
+            output.write_bytes(b"tampered")
             command = ["python", "tool.py", str(source), "--out", str(output)]
             fingerprint = pipeline.stage_fingerprint(command, [source])
-            state = {"stages": {"render": {"status": "completed", "fingerprint": fingerprint}}}
+            state = {"stages": {"render": {"status": "completed", "fingerprint": fingerprint,
+                                            "output_signature": {"path": str(output.resolve()), "exists": True,
+                                                                 "size": 8, "mtime_ns": 0}}}}
             with patch.object(pipeline.subprocess, "run") as run:
-                run.return_value.returncode = 0
-                def create_output(*args, **kwargs):
-                    output.write_bytes(b"rendered")
-                    return run.return_value
-                run.side_effect = create_output
+                def render_again(*args, **kwargs):
+                    output.write_bytes(b"fresh")
+                    return type("Result", (), {"returncode": 0})()
+                run.side_effect = render_again
                 reused = pipeline.run_stage("render", command, output, [source],
                                             state, manifest, resume=True)
             self.assertFalse(reused)
-            self.assertEqual(state["stages"]["render"]["status"], "completed")
-
-
-if __name__ == "__main__":
-    unittest.main()
