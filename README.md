@@ -13,6 +13,7 @@ A local-first toolkit for turning long-form creator and gaming footage into shor
 - `zoom_box.py` — creates timed punch-in zooms from selected source-frame coordinates.
 - `meme_fx.py` — applies cue-based visual effects, overlays, and sound effects.
 - `make_sfx.py` — creates or processes sound-effect assets.
+- `media_qa.py` — checks exported video metadata and optionally scans for black frames and silence.
 
 Markdown files document editing patterns, clip selection, UGC ad reconstruction, platform research, and channel workflows. These are working references, not all validated production standards. Check dates and evidence before treating platform or growth claims as current facts.
 
@@ -47,6 +48,7 @@ Then inspect a tool's options:
 py -3.12 clip_finder.py --help
 py -3.12 auto_reframe.py --help
 py -3.12 premium_captions.py --help
+py -3.12 media_qa.py --help
 ```
 
 For Gemini, set the key for the current PowerShell session:
@@ -64,7 +66,7 @@ Do not hard-code credentials or commit real API keys.
 3. Reframe selected clips to 9:16.
 4. Add captions, hook/title treatment, and purposeful effects.
 5. Mix original audio, voiceover, music, and SFX deliberately.
-6. Render and inspect the final export on a phone before publishing.
+6. Run `media_qa.py` on the export, then inspect the final video on a phone before publishing.
 
 The scripts are currently standalone. This is a recommended manual sequence, not an automated end-to-end command.
 
@@ -72,7 +74,7 @@ The scripts are currently standalone. This is a recommended manual sequence, not
 
 - Keep source media separate from generated output; never overwrite originals.
 - Treat model-generated clip scores and captions as suggestions, not final editorial decisions.
-- Validate output dimensions, frame rate, audio, duration, and playback after every render.
+- Run `media_qa.py` for a repeatable technical check of dimensions, frame rate, audio presence, duration, and file integrity. Use `--scan-events` to flag long black frames and silence. These checks do not assess editorial quality or prove that the audio mix is good.
 - Loudness normalization alone does not prove a mix is clean or captions are platform-safe.
 - Store credentials in environment variables or a local secrets manager, never in source files.
 
