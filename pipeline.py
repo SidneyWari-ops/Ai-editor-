@@ -112,6 +112,8 @@ def require_tools(discover: bool = False, check_ffmpeg: bool = True, transcribe:
         required.append("transcribe.py")
     if smart_edit_analysis:
         required.append("smart_edit_assist.py")
+    if approved_edits:
+        required.append("apply_approved_edits.py")
     absent = [name for name in required if not (ROOT / name).is_file()]
     if absent:
         raise PipelineError("Missing pipeline script(s): " + ", ".join(absent))
@@ -210,6 +212,18 @@ def process_clip(clip: Path, output_dir: Path, report: Path | None, args, dry_ru
         current = effected
     elif args.effects_dir:
         print(f"Skipping effects: no {cues_file}")
+
+    # Apply only explicitly approved removals before all final QA stages.
+    # The renderer writes a distinct output and never overwrites the current clip.
+    if args.approved_edit_plan:
+        approved_out = output_dir / f"{stem}_approved.mp4"
+        cmd = [sys.executable, str(ROOT / "apply_approved_edits.py"), str(current),
+               "--plan", str(args.approved_edit_plan), "--out", str(approved_out)]
+        run_stage("approved_edits", cmd, approved_out, [current, args.approved_edit_plan],
+                  state, state_path, args.resume, dry_run)
+        steps.append({"stage": "approved_edits", "plan": str(args.approved_edit_plan),
+                      "output": str(approved_out)})
+        current = approved_out
 
     if args.smart_edit_analysis:
         smart_json = output_dir / f"{stem}_smart_edit_analysis.json"
