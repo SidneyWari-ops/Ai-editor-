@@ -85,8 +85,15 @@ def inspect_video(video: Path, sample_count: int = 12, scan_fps: float = 2.0,
         dark_fraction = float((gray < 12).mean())
         sharpness = float(cv2.Laplacian(gray, cv2.CV_64F).var())
         diff = float(cv2.absdiff(previous_gray, gray).mean()) if previous_gray is not None else None
+        # Measure near-black pixels along the perimeter to flag accidental letterboxing/crop failures.
+        edge = np.concatenate((gray[:max(1, height // 30), :].ravel(),
+                               gray[-max(1, height // 30):, :].ravel(),
+                               gray[:, :max(1, width // 30)].ravel(),
+                               gray[:, -max(1, width // 30):].ravel()))
+        edge_black_fraction = float((edge < 8).mean())
         metrics.append({"timestamp": round(timestamp, 3), "mean_luma": mean_luma,
                         "dark_fraction": dark_fraction, "sharpness": sharpness,
+                        "edge_black_fraction": edge_black_fraction,
                         "diff_from_previous": diff})
         if index in chosen:
             target_w, target_h = 216, 384
@@ -103,19 +110,30 @@ def inspect_video(video: Path, sample_count: int = 12, scan_fps: float = 2.0,
     if not metrics:
         raise RuntimeError("No frames could be decoded for visual QA.")
 
+    edge_black = [s for s in metrics if s["edge_black_fraction"] >= 0.92]
+    decode_expected = total_samples
+    decode_missed = max(0, decode_expected - len(metrics))
+    hard_failures = []
+    if len(dark) / max(1, len(metrics)) >= 0.5:
+        hard_failures.append("At least half of sampled frames are almost entirely dark")
+    if decode_missed / max(1, decode_expected) >= 0.1:
+        hard_failures.append("At least 10% of scheduled frame samples could not be decoded")
     report = {
         "file": str(video),
         "duration_seconds": round(duration, 3),
         "resolution": f"{width}x{height}",
         "scan_fps": scan_fps,
         **summarize_samples(metrics, blur_threshold=blur_threshold, sample_interval=1 / scan_fps),
+        "edge_black_frame_count": len(edge_black),
+        "decode_missed_samples": decode_missed,
+        "hard_failures": hard_failures,
         "contact_sheet": str(contact_sheet) if contact_sheet else None,
         "limitations": [
             "This scan flags dark, soft and near-static frames; it does not understand story or humour.",
             "It does not OCR captions or verify font size, safe areas, face obstruction or overlay collisions.",
             "The contact sheet is a human-review aid, not an automated visual pass.",
         ],
-        "passed": True,
+        "passed": not hard_failures,
     }
     if contact_sheet:
         if not thumbnails:
@@ -150,11 +168,13 @@ def main() -> int:
         print(f"VISUAL QA FAILED: {exc}", file=sys.stderr)
         return 1
     print(f"Visual QA sampled {report['sampled_frames']} frames -> {args.json}")
+    for failure in report["hard_failures"]:
+        print("FAIL:", failure)
     for warning in report["warnings"]:
         print("WARNING:", warning)
     if args.contact_sheet:
         print(f"Contact sheet -> {args.contact_sheet}")
-    return 0
+    return 1 if report["hard_failures"] else 0
 
 
 if __name__ == "__main__":
