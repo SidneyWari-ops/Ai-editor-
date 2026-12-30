@@ -59,8 +59,87 @@ def hard_failures_for_samples(samples: list[dict], expected_samples: int) -> lis
     return failures
 
 
+def box_overlap_ratio(a: tuple[int, int, int, int], b: tuple[int, int, int, int]) -> float:
+    ax, ay, aw, ah = a
+    bx, by, bw, bh = b
+    ix1, iy1 = max(ax, bx), max(ay, by)
+    ix2, iy2 = min(ax + aw, bx + bw), min(ay + ah, by + bh)
+    return max(0, ix2 - ix1) * max(0, iy2 - iy1) / max(1, aw * ah)
+
+def assess_overlay_boxes(text_boxes, face_boxes, width: int, height: int) -> dict:
+    unsafe, small, overlaps = [], [], []
+    for index, (x, y, w, h) in enumerate(text_boxes):
+        if x < width * 0.04 or x + w > width * 0.88 or y < height * 0.06 or y + h > height * 0.84:
+            unsafe.append(index)
+        if h < height * 0.015:
+            small.append(index)
+        for face_index, face in enumerate(face_boxes):
+            if box_overlap_ratio((x, y, w, h), face) >= 0.15:
+                overlaps.append({'text_box': index, 'face_box': face_index})
+    return {'text_box_count': len(text_boxes), 'face_box_count': len(face_boxes),
+            'unsafe_text_box_indices': unsafe, 'possibly_small_text_box_indices': small,
+            'face_overlap_candidates': overlaps}
+
+def inspect_overlay_frame(frame, cv2, width: int, height: int) -> dict:
+    result = {'ocr_available': False, 'face_detector_available': False,
+              'text_boxes': [], 'face_boxes': [], 'warnings': []}
+    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    face_boxes = []
+    cascade_path = Path(cv2.data.haarcascades) / 'haarcascade_frontalface_default.xml'
+    detector = cv2.CascadeClassifier(str(cascade_path))
+    if not detector.empty():
+        faces = detector.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5,
+                                          minSize=(max(24, width // 40), max(24, height // 40)))
+        face_boxes = [tuple(int(v) for v in box) for box in faces]
+        result['face_detector_available'] = True
+    text_boxes = []
+    try:
+        import pytesseract
+        data = pytesseract.image_to_data(gray, output_type=pytesseract.Output.DICT, config='--psm 11')
+        for i, raw in enumerate(data.get('text', [])):
+            word = str(raw).strip()
+            try:
+                confidence = float(data['conf'][i])
+            except (ValueError, TypeError, KeyError):
+                confidence = -1
+            if word and confidence >= 35:
+                text_boxes.append((int(data['left'][i]), int(data['top'][i]),
+                                   int(data['width'][i]), int(data['height'][i])))
+        result['ocr_available'] = True
+    except ImportError:
+        result['warnings'].append('OCR unavailable: install pytesseract and the Tesseract OCR engine')
+    except Exception as exc:
+        if exc.__class__.__name__ == 'TesseractNotFoundError':
+            result['warnings'].append('OCR unavailable: install the Tesseract OCR engine')
+        else:
+            result['warnings'].append('OCR scan failed: ' + str(exc))
+    result.update(assess_overlay_boxes(text_boxes, face_boxes, width, height))
+    result['text_boxes'] = text_boxes
+    result['face_boxes'] = face_boxes
+    if result['unsafe_text_box_indices']:
+        result['warnings'].append('Detected text near platform UI/edge exclusion zones; inspect placement')
+    if result['possibly_small_text_box_indices']:
+        result['warnings'].append('Detected text may be too small on a phone screen')
+    if result['face_overlap_candidates']:
+        result['warnings'].append('Detected text may overlap a face; inspect contact sheet')
+    return result
+
+def semantic_review_template() -> dict:
+    return {'status': 'human_review_required',
+            'scores': {'hook_clarity_1_to_5': None, 'moment_context_1_to_5': None,
+                       'pacing_1_to_5': None, 'payoff_strength_1_to_5': None,
+                       'caption_accuracy_1_to_5': None, 'shareability_1_to_5': None},
+            'review_questions': [
+                'Is the premise understandable in the first second without prior context?',
+                'Does every cut add information, escalation, or a reaction?',
+                'Does the payoff land before the ending, without cutting off the reaction?',
+                'Are names, slang, and on-screen captions factually correct?',
+                'Would a viewer unfamiliar with the creator understand why this is interesting?'],
+            'note': 'Story, humour and factual meaning require human or separately validated multimodal review.'}
+
 def inspect_video(video: Path, sample_count: int = 12, scan_fps: float = 2.0,
-                  blur_threshold: float = 35.0, contact_sheet: Path | None = None) -> dict:
+                  blur_threshold: float = 35.0, contact_sheet: Path | None = None,
+                  overlay_scan: bool = True) -> dict:
     if not video.is_file():
         raise FileNotFoundError(f"Input video not found: {video}")
     if sample_count < 1 or scan_fps <= 0:
@@ -85,7 +164,7 @@ def inspect_video(video: Path, sample_count: int = 12, scan_fps: float = 2.0,
         chosen.add(0)
     else:
         chosen = {round(i * (total_samples - 1) / (sample_count - 1)) for i in range(sample_count)}
-    metrics, thumbnails = [], []
+    metrics, thumbnails, overlay_reports = [], [], []
     previous_gray = None
     for index in range(total_samples):
         timestamp = min(index / scan_fps, max(0.0, duration - 0.001))
@@ -109,6 +188,8 @@ def inspect_video(video: Path, sample_count: int = 12, scan_fps: float = 2.0,
                         "edge_black_fraction": edge_black_fraction,
                         "diff_from_previous": diff})
         if index in chosen:
+            if overlay_scan:
+                overlay_reports.append({'timestamp': round(timestamp, 3), **inspect_overlay_frame(frame, cv2, width, height)})
             target_w, target_h = 216, 384
             scale = min(target_w / width, target_h / height) if width and height else 1.0
             thumb = cv2.resize(frame, (max(1, int(width * scale)), max(1, int(height * scale))))
@@ -137,10 +218,15 @@ def inspect_video(video: Path, sample_count: int = 12, scan_fps: float = 2.0,
         "decode_missed_samples": decode_missed,
         "hard_failures": hard_failures,
         "contact_sheet": str(contact_sheet) if contact_sheet else None,
+        "overlay_scan": {"enabled": overlay_scan, "frames": overlay_reports,
+                          "ocr_frames_available": sum(1 for item in overlay_reports if item["ocr_available"]),
+                          "face_detection_frames_available": sum(1 for item in overlay_reports if item["face_detector_available"])},
+        "semantic_review": semantic_review_template(),
         "limitations": [
-            "This scan flags dark, soft and near-static frames; it does not understand story or humour.",
-            "It does not OCR captions or verify font size, safe areas, face obstruction or overlay collisions.",
-            "The contact sheet is a human-review aid, not an automated visual pass.",
+            "OCR and face detection are heuristic; false positives and missed detections are possible.",
+            "Text-face intersections are candidates for human inspection, not proof of obstruction.",
+            "Story, humour, context and hook/payoff quality require human or separately validated multimodal review.",
+            "The contact sheet is a human-review aid, not an automated editorial pass.",
         ],
         "passed": not hard_failures,
     }
@@ -167,10 +253,12 @@ def main() -> int:
     parser.add_argument("--samples", type=int, default=12)
     parser.add_argument("--scan-fps", type=float, default=2.0)
     parser.add_argument("--blur-threshold", type=float, default=35.0)
+    parser.add_argument("--no-overlay-scan", action="store_true", help="skip optional OCR and face-box analysis")
     args = parser.parse_args()
     try:
         report = inspect_video(args.video, args.samples, args.scan_fps,
-                               args.blur_threshold, args.contact_sheet)
+                               args.blur_threshold, args.contact_sheet,
+                               overlay_scan=not args.no_overlay_scan)
         args.json.parent.mkdir(parents=True, exist_ok=True)
         args.json.write_text(json.dumps(report, indent=2), encoding="utf-8")
     except (OSError, RuntimeError, ValueError) as exc:
