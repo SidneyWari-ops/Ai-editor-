@@ -67,8 +67,7 @@ def run_stage(label: str, command: list[str], output: Path, inputs: list[Path],
         and previous.get("extra_output_signatures", {}) == extra_signatures
         and all(path.is_file() and path.stat().st_size > 0 for path in extra_outputs)
     )
-    print(f"
-== {label} ==")
+    print(f"\n== {label} ==")
     print(subprocess.list2cmdline(command))
     if reusable:
         print(f"RESUME: reusing verified output {output}")
