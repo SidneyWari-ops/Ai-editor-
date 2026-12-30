@@ -112,7 +112,10 @@ def review(video: Path, transcript: str, model: str, rubric: str, duration: floa
     client = genai.Client()
     uploaded = client.files.upload(file=str(video))
     try:
+        upload_deadline = time.monotonic() + 300
         while uploaded.state and uploaded.state.name == "PROCESSING":
+            if time.monotonic() >= upload_deadline:
+                raise RuntimeError("Gemini video upload processing timed out after 300 seconds.")
             time.sleep(3)
             uploaded = client.files.get(name=uploaded.name)
         if uploaded.state and uploaded.state.name == "FAILED":
