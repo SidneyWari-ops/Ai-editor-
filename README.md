@@ -17,8 +17,10 @@ A local-first toolkit for turning long-form creator and gaming footage into shor
 - `media_qa.py` — checks exported video metadata and optionally scans for black frames, silence, integrated loudness (LUFS), and true peak (dBTP).
 - `visual_qa.py` — samples frames for dark/soft/near-static segments, optionally runs OCR and face-box analysis for unsafe text placement/small text/possible face overlap, and creates a contact sheet plus a human semantic-review scorecard.
 - `editorial_qa.py` — checks word-caption cue timing, chronological ordering, overlaps, long gaps, average reading pace, and optionally measures leading silence.
-- `editorial_intelligence.py` — optional Gemini multimodal review of video plus transcript, producing strict scores and timecoded edit recommendations; suggestions require human approval and never modify source footage.\n- `apply_approved_edits.py` — applies only human-approved removal intervals from an editorial report; unapproved model suggestions are ignored.
-- `pipeline.py` — orchestrates clip discovery (optional), reframing, hook titles, optional captions/effects, approved edit plans, and final technical/visual/editorial QA.
+- `editorial_intelligence.py` — optional Gemini multimodal review of video plus transcript, producing strict scores and timecoded edit recommendations; suggestions require human approval and never modify source footage.
+- `apply_approved_edits.py` — applies only human-approved removal intervals from an editorial report; unapproved model suggestions are ignored.
+- `smart_edit_assist.py` — estimates an audio beat grid, flags possible dead-air intervals, and proposes stable face-aware punch-in windows; suggestions are advisory and never modify source media.
+- `pipeline.py` — orchestrates clip discovery (optional), reframing, hook titles, optional captions/effects, approved edit plans, smart beat/silence/face analysis, and final technical/visual/editorial QA.
 
 Markdown files document editing patterns, clip selection, UGC ad reconstruction, platform research, and channel workflows. These are working references, not all validated production standards. Check dates and evidence before treating platform or growth claims as current facts.
 
@@ -141,6 +143,16 @@ python pipeline.py "RAW/clip.mp4" --captions-dir edit_data/captions --transcribe
 ```
 
 This requires `GEMINI_API_KEY` and the `google-genai` dependency. The model may miss details or misinterpret fast action, sarcasm, overlapping speakers and visual context; verify recommendations against the source before applying them. Use `--editorial-model` to select a supported Gemini model.
+
+### Smart edit analysis (optional)
+
+Run a deterministic analysis pass for beat timing, potential dead air, and stable face-aware punch-in windows:
+
+```powershell
+python pipeline.py "RAW/clip.mp4" --smart-edit-analysis
+```
+
+The report is written to `Done/pipeline/CLIP/CLIP_smart_edit_analysis.json`. Beat detection is an estimate, silence may be intentional, and Haar face detection can miss profile/occluded faces or mistake faces on screens. The tool does not modify footage. Review every suggestion. Approved silence removals can be copied into the human-approved edit plan. For a face punch-in, inspect the suggested source-pixel box and use the generated `zoom_box.py apply` command after replacing `INPUT.mp4` with the intended source path.
 
 ### Human-approved edit loop (optional)
 
