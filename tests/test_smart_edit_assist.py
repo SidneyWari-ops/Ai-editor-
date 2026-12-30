@@ -1,0 +1,30 @@
+import unittest
+import numpy as np
+
+from smart_edit_assist import detect_beats
+
+
+class SmartEditAssistTests(unittest.TestCase):
+    def test_silent_or_flat_envelope_has_no_beat_grid(self):
+        result = detect_beats(np.zeros(500, dtype=np.float32))
+        self.assertIsNone(result["bpm"])
+        self.assertEqual(result["beats_seconds"], [])
+
+    def test_periodic_envelope_produces_beat_estimate(self):
+        hop = 0.02
+        times = np.arange(1500) * hop
+        # Strong periodic attacks at 120 BPM with a little variation.
+        envelope = (0.05 + np.maximum(0, np.sin(2 * np.pi * times * 2)) ** 8).astype(np.float32)
+        result = detect_beats(envelope, hop)
+        self.assertIsNotNone(result["bpm"])
+        self.assertGreaterEqual(result["bpm"], 60)
+        self.assertLessEqual(result["bpm"], 200)
+        self.assertGreater(len(result["beats_seconds"]), 10)
+
+    def test_short_envelope_is_safe(self):
+        result = detect_beats(np.ones(20, dtype=np.float32))
+        self.assertIsNone(result["bpm"])
+
+
+if __name__ == "__main__":
+    unittest.main()
