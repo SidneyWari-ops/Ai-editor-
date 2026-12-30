@@ -34,43 +34,66 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 ```
 
-Install the Python dependencies (the list is shared across the current tools; FFmpeg/FFprobe remain external system dependencies):
+Install dependencies into the virtual environment. Because the environment is activated above, use `python -m pip` (not `py -3.12 -m pip`, which can target the base Python installation instead of the active virtual environment):
 
 ```powershell
-py -3.12 -m pip install -r requirements.txt
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
 ```
 
-Run the unit tests (the test modules use standard-library mocks and do not need a Gemini key):
+Run the unit tests with the same environment:
 
 ```powershell
-py -3.12 -m unittest discover -s tests -v
+python -m unittest discover -s tests -v
 ```
 
 Then inspect a tool's options:
 
 ```powershell
-py -3.12 clip_finder.py --help
-py -3.12 auto_reframe.py --help
-py -3.12 premium_captions.py --help
-py -3.12 media_qa.py --help
-py -3.12 pipeline.py --help
+python clip_finder.py --help
+python auto_reframe.py --help
+python premium_captions.py --help
+python media_qa.py --help
+python pipeline.py --help
+```
+
+If PowerShell blocks virtual-environment activation, you can skip activation and call the environment's Python executable directly, for example:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
 ### Optional automatic captions (local transcription)
 
-Install the optional speech-to-text backend once:
+Install the optional speech-to-text backend into the same virtual environment:
 
 ```powershell
-py -3.12 -m pip install -r requirements-transcription.txt
+python -m pip install -r requirements-transcription.txt
+```
+
+Verify that the package is installed in the Python environment you will use:
+
+```powershell
+python -c "import faster_whisper; print('faster-whisper is installed')"
 ```
 
 Then generate word-timed captions for a clip and burn them into the edit:
 
 ```powershell
-py -3.12 pipeline.py "RAW/clip.mp4" --captions-dir edit_data/captions --transcribe
+python pipeline.py "RAW/clip.mp4" --captions-dir edit_data/captions --transcribe
 ```
 
-The default is the `base` Whisper model on CPU with English decoding. The first run downloads the selected model. Use `--transcription-model small` for a potentially more accurate but slower model, or `--transcription-language auto` for language detection. CUDA can be selected with `--transcription-device cuda` when the local faster-whisper/CUDA environment is configured. Existing caption JSON is preserved; transcription only creates a missing file. Review and correct the transcript before publishing because speech recognition can mishear names, slang, overlapping speakers and game audio.
+The default is the `base` Whisper model on CPU with English decoding. The first transcription run downloads the selected model, so it needs an internet connection and may take longer than later runs. Use `--transcription-model small` for a potentially more accurate but slower model, or `--transcription-language auto` for language detection. CUDA can be selected with `--transcription-device cuda` when the local faster-whisper/CUDA environment is configured. Existing caption JSON is preserved; transcription only creates a missing file. Review and correct the transcript before publishing because speech recognition can mishear names, slang, overlapping speakers and game audio.
+
+**If installation or import fails:** first confirm that the virtual environment is active and that `python` points inside `.venv`:
+
+```powershell
+python -c "import sys; print(sys.executable)"
+python -m pip --version
+```
+
+The printed Python path should end in `.venv\\Scripts\\python.exe`. If it does not, activate the environment again with `.\\.venv\\Scripts\\Activate.ps1` from the repository root (or use the direct `.venv\\Scripts\\python.exe` commands above). If pip reports a permissions error, do not use administrator mode first; install inside the virtual environment. If the package installs but the import check fails, run `python -m pip show faster-whisper` and make sure the install and import commands use the same Python executable.
 
 For Gemini, set the key for the current PowerShell session:
 
