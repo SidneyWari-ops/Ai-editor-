@@ -106,6 +106,51 @@ class PipelineTests(unittest.TestCase):
             self.assertFalse(reused)
             self.assertEqual(state["stages"]["render"]["status"], "completed")
 
+    def test_approved_edit_stage_is_included_before_final_qa_in_dry_run(self):
+        from types import SimpleNamespace
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "clip.mp4"
+            plan = root / "approved.json"
+            source.write_bytes(b"source")
+            plan.write_text(json.dumps({"edit_recommendations": []}), encoding="utf-8")
+            args = SimpleNamespace(
+                resume=False, size="1080x1920", layout="follow", split=0.4,
+                hook_text=None, hook_duration=3.0, captions_dir=None, transcribe=False,
+                transcription_model="base", transcription_language="en",
+                transcription_device="cpu", transcription_compute_type="int8",
+                effects_dir=None, smart_edit_analysis=False, smart_edit_sample_fps=1.5,
+                scan_events=False, allow_no_audio=False, visual_samples=4,
+                visual_scan_fps=1.0, editorial_intelligence=False,
+                editorial_model="gemini-2.5-flash", approved_edit_plan=plan,
+            )
+            result = pipeline.process_clip(source, root / "out", None, args, dry_run=True)
+
+            stages = [step["stage"] for step in result["steps"]]
+            self.assertIn("approved_edits", stages)
+            approved_index = stages.index("approved_edits")
+            self.assertLess(approved_index, stages.index("qa"))
+            self.assertEqual(result["steps"][stages.index("qa")]["input"],
+                             str(root / "out" / "clip_approved.mp4"))
+
+    def test_approved_edit_tool_is_required_when_enabled(self):
+        original_root = pipeline.ROOT
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                for name in ("auto_reframe.py", "hook_title.py", "premium_captions.py",
+                             "meme_fx.py", "media_qa.py", "editorial_qa.py",
+                             "visual_qa.py", "editorial_intelligence.py"):
+                    (root / name).write_text("# fixture", encoding="utf-8")
+                pipeline.ROOT = root
+                with self.assertRaisesRegex(pipeline.PipelineError, "apply_approved_edits.py"):
+                    pipeline.require_tools(check_ffmpeg=False, approved_edits=True)
+                (root / "apply_approved_edits.py").write_text("# fixture", encoding="utf-8")
+                pipeline.require_tools(check_ffmpeg=False, approved_edits=True)
+        finally:
+            pipeline.ROOT = original_root
+
     def test_transcribe_tool_is_required_when_enabled(self):
         pipeline.require_tools(check_ffmpeg=False, transcribe=True)
 
