@@ -110,6 +110,8 @@ def require_tools(discover: bool = False, check_ffmpeg: bool = True, transcribe:
         required.append("clip_finder.py")
     if transcribe:
         required.append("transcribe.py")
+    if smart_edit_analysis:
+        required.append("smart_edit_assist.py")
     absent = [name for name in required if not (ROOT / name).is_file()]
     if absent:
         raise PipelineError("Missing pipeline script(s): " + ", ".join(absent))
@@ -209,6 +211,15 @@ def process_clip(clip: Path, output_dir: Path, report: Path | None, args, dry_ru
     elif args.effects_dir:
         print(f"Skipping effects: no {cues_file}")
 
+    if args.smart_edit_analysis:
+        smart_json = output_dir / f"{stem}_smart_edit_analysis.json"
+        smart_cmd = [sys.executable, str(ROOT / "smart_edit_assist.py"),
+                     str(current), "--out", str(smart_json),
+                     "--sample-fps", str(args.smart_edit_sample_fps)]
+        run_stage("smart_edit_analysis", smart_cmd, smart_json, [current],
+                  state, state_path, args.resume, dry_run)
+        steps.append({"stage": "smart_edit_analysis", "report": str(smart_json)})
+
     try:
         qa_width, qa_height = (int(v) for v in args.size.lower().split("x"))
     except ValueError as exc:
@@ -300,6 +311,9 @@ def main() -> int:
     ap.add_argument("--editorial-model", default="gemini-2.5-flash")
     ap.add_argument("--approved-edit-plan", type=Path,
                     help="apply only intervals explicitly marked approved=true and operation=remove in an editorial JSON report")
+    ap.add_argument("--smart-edit-analysis", action="store_true",
+                    help="analyze beat grid, potential dead air and stable face punch-in windows (advisory only)")
+    ap.add_argument("--smart-edit-sample-fps", type=float, default=1.5)
     ap.add_argument("--effects-dir", type=Path)
     ap.add_argument("--scan-events", action="store_true")
     ap.add_argument("--allow-no-audio", action="store_true")
@@ -318,13 +332,16 @@ def main() -> int:
         if not args.approved_edit_plan.is_file():
             ap.error(f"approved edit plan not found: {args.approved_edit_plan}")
         args.approved_edit_plan = args.approved_edit_plan.resolve()
-    if not 0.25 <= args.smart_edit_sample_fps <= 5:\n        ap.error("--smart-edit-sample-fps must be between 0.25 and 5")\n    if args.visual_samples < 1 or args.visual_scan_fps <= 0:
+    if not 0.25 <= args.smart_edit_sample_fps <= 5:
+        ap.error("--smart-edit-sample-fps must be between 0.25 and 5")
+    if args.visual_samples < 1 or args.visual_scan_fps <= 0:
         ap.error("--visual-samples must be positive and --visual-scan-fps must be greater than zero")
     if args.layout == "split" and not 0.1 < args.split < 0.9:
         ap.error("--split must be between 0.1 and 0.9")
     try:
         require_tools(args.discover, check_ffmpeg=not args.dry_run, transcribe=args.transcribe,
-                      approved_edits=bool(args.approved_edit_plan))
+                      approved_edits=bool(args.approved_edit_plan),
+                      smart_edit_analysis=args.smart_edit_analysis)
         work = args.out.resolve()
         work.mkdir(parents=True, exist_ok=True)
         report = None
