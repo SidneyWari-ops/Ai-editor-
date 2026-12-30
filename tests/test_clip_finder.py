@@ -1,4 +1,7 @@
+import tempfile
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 
 import clip_finder
 
@@ -19,6 +22,43 @@ class ClipFinderTests(unittest.TestCase):
 
     def test_score_falls_back_to_confidence_for_old_cache(self):
         self.assertEqual(clip_finder.score_of({"confidence": 0.8}), 8.0)
+
+    def test_cache_identity_changes_when_rubric_changes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "source.mp4"
+            source.write_bytes(b"video")
+            args = SimpleNamespace(engine="flash", model="model-a", decision_model="decision-a", window=30, step=20, segment=2400)
+            first = clip_finder.build_cache_identity(source, "rubric one", args)
+            second = clip_finder.build_cache_identity(source, "rubric two", args)
+        self.assertNotEqual(first["rubric_sha256"], second["rubric_sha256"])
+
+    def test_cache_identity_changes_when_model_or_window_changes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "source.mp4"
+            source.write_bytes(b"video")
+            args = SimpleNamespace(engine="flash", model="model-a", decision_model="decision-a", window=30, step=20, segment=2400)
+            first = clip_finder.build_cache_identity(source, "rubric", args)
+            args.model = "model-b"
+            second = clip_finder.build_cache_identity(source, "rubric", args)
+            args.model = "model-a"
+            args.window = 45
+            third = clip_finder.build_cache_identity(source, "rubric", args)
+        self.assertNotEqual(first, second)
+        self.assertNotEqual(first, third)
+
+    def test_load_verdict_cache_skips_blank_lines_and_keys_by_float_start(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "verdicts.jsonl"
+            path.write_text('\\n{"start": 1, "clip": true}\\n', encoding="utf-8")
+            cache = clip_finder.load_verdict_cache(path)
+        self.assertTrue(cache[1.0]["clip"])
+
+    def test_load_verdict_cache_rejects_corrupt_rows(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "verdicts.jsonl"
+            path.write_text("not-json\\n", encoding="utf-8")
+            with self.assertRaises(RuntimeError):
+                clip_finder.load_verdict_cache(path)
 
     def test_merge_joins_nearby_windows_and_keeps_best_score_metadata(self):
         hits = [
