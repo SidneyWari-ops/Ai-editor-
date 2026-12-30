@@ -68,7 +68,10 @@ def detect_beats(envelope: np.ndarray, hop_seconds: float = 0.02) -> dict:
     max_lag = min(len(novelty) // 2, round(60 / 60 / hop_seconds))
     if max_lag <= min_lag:
         return {"bpm": None, "confidence": 0.0, "beats_seconds": []}
-    corr = np.correlate(novelty, novelty, mode="full")[len(novelty) - 1:]
+    # FFT autocorrelation keeps long recordings practical (O(n log n), not O(n^2)).
+    fft_size = 1 << (2 * len(novelty) - 1).bit_length()
+    spectrum = np.fft.rfft(novelty, n=fft_size)
+    corr = np.fft.irfft(spectrum * np.conjugate(spectrum), n=fft_size)[:len(novelty)]
     base = float(corr[0]) or 1.0
     candidates = corr[min_lag:max_lag + 1] / base
     best_lag = min_lag + int(np.argmax(candidates))
