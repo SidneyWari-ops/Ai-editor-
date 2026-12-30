@@ -3,5 +3,7 @@
 google-genai
 pydantic
 numpy
-opencv-python
+# OpenCV 5.x removed cv2.CascadeClassifier and bundled Haar XML files used by
+# visual_qa.py, smart_edit_assist.py, and auto_reframe.py.
+opencv-python<5
 Pillow
