@@ -41,7 +41,8 @@ def stage_fingerprint(command: list[str], inputs: list[Path]) -> str:
 
 
 def run_step(label: str, command: list[str], dry_run: bool = False) -> None:
-    print(f"\n== {label} ==")
+    print(f"
+== {label} ==")
     print(subprocess.list2cmdline(command))
     if dry_run:
         return
@@ -67,7 +68,8 @@ def run_stage(label: str, command: list[str], output: Path, inputs: list[Path],
         and previous.get("extra_output_signatures", {}) == extra_signatures
         and all(path.is_file() and path.stat().st_size > 0 for path in extra_outputs)
     )
-    print(f"\n== {label} ==")
+    print(f"
+== {label} ==")
     print(subprocess.list2cmdline(command))
     if reusable:
         print(f"RESUME: reusing verified output {output}")
@@ -251,7 +253,10 @@ def process_clip(clip: Path, output_dir: Path, report: Path | None, args, dry_ru
                             "--model", args.editorial_model]
         if words_file and words_file.is_file():
             intelligence_cmd += ["--transcript", str(words_file)]
-        rubric_file = ROOT / "clip_rubric.md"\n        intelligence_inputs = [current] + ([words_file] if words_file and words_file.is_file() else [])\n        if rubric_file.is_file():\n            intelligence_inputs.append(rubric_file)
+        rubric_file = ROOT / "clip_rubric.md"
+        intelligence_inputs = [current] + ([words_file] if words_file and words_file.is_file() else [])
+        if rubric_file.is_file():
+            intelligence_inputs.append(rubric_file)
         run_stage("multimodal_editorial_intelligence", intelligence_cmd, intelligence_json,
                   intelligence_inputs, state, state_path, args.resume, dry_run)
         steps.append({"stage": "multimodal_editorial_intelligence", "report": str(intelligence_json)})
@@ -294,7 +299,9 @@ def main() -> int:
     ap.add_argument("--visual-scan-fps", type=float, default=2.0)
     ap.add_argument("--editorial-intelligence", action="store_true",
                     help="run an optional multimodal Gemini review with timecoded edit suggestions")
-    ap.add_argument("--editorial-model", default="gemini-2.5-flash")\n    ap.add_argument("--approved-edit-plan", type=Path,\n                    help="apply only intervals explicitly marked approved=true and operation=remove in an editorial JSON report")
+    ap.add_argument("--editorial-model", default="gemini-2.5-flash")
+    ap.add_argument("--approved-edit-plan", type=Path,
+                    help="apply only intervals explicitly marked approved=true and operation=remove in an editorial JSON report")
     ap.add_argument("--effects-dir", type=Path)
     ap.add_argument("--scan-events", action="store_true")
     ap.add_argument("--allow-no-audio", action="store_true")
@@ -309,12 +316,15 @@ def main() -> int:
         ap.error("--transcribe requires --captions-dir")
     if args.hook_text and args.discover:
         ap.error("--hook-text is for a single clip; discovery titles come from the clip_finder report")
-    if args.approved_edit_plan and not args.approved_edit_plan.is_file():\n        ap.error(f"approved edit plan not found: {args.approved_edit_plan}")\n    if args.visual_samples < 1 or args.visual_scan_fps <= 0:
+    if args.approved_edit_plan and not args.approved_edit_plan.is_file():
+        ap.error(f"approved edit plan not found: {args.approved_edit_plan}")
+    if args.visual_samples < 1 or args.visual_scan_fps <= 0:
         ap.error("--visual-samples must be positive and --visual-scan-fps must be greater than zero")
     if args.layout == "split" and not 0.1 < args.split < 0.9:
         ap.error("--split must be between 0.1 and 0.9")
     try:
-        require_tools(args.discover, check_ffmpeg=not args.dry_run, transcribe=args.transcribe,\n                      approved_edits=bool(args.approved_edit_plan))
+        require_tools(args.discover, check_ffmpeg=not args.dry_run, transcribe=args.transcribe,
+                      approved_edits=bool(args.approved_edit_plan))
         work = args.out.resolve()
         work.mkdir(parents=True, exist_ok=True)
         report = None
@@ -335,7 +345,8 @@ def main() -> int:
         manifest_path = work / "pipeline_manifest.json"
         if not args.dry_run:
             atomic_json(manifest_path, manifest)
-        print(f"\nPipeline {'plan' if args.dry_run else 'manifest'}: {manifest_path}")
+        print(f"
+Pipeline {'plan' if args.dry_run else 'manifest'}: {manifest_path}")
         return 0
     except (PipelineError, OSError, ValueError, subprocess.CalledProcessError) as exc:
         print(f"PIPELINE FAILED: {exc}", file=sys.stderr)
