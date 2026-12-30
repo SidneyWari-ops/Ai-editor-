@@ -314,8 +314,10 @@ def main() -> int:
         ap.error("--transcribe requires --captions-dir")
     if args.hook_text and args.discover:
         ap.error("--hook-text is for a single clip; discovery titles come from the clip_finder report")
-    if args.approved_edit_plan and not args.approved_edit_plan.is_file():
-        ap.error(f"approved edit plan not found: {args.approved_edit_plan}")
+    if args.approved_edit_plan:
+        if not args.approved_edit_plan.is_file():
+            ap.error(f"approved edit plan not found: {args.approved_edit_plan}")
+        args.approved_edit_plan = args.approved_edit_plan.resolve()
     if args.visual_samples < 1 or args.visual_scan_fps <= 0:
         ap.error("--visual-samples must be positive and --visual-scan-fps must be greater than zero")
     if args.layout == "split" and not 0.1 < args.split < 0.9:
