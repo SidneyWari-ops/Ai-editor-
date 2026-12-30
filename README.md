@@ -16,7 +16,8 @@ A local-first toolkit for turning long-form creator and gaming footage into shor
 - `make_sfx.py` — creates or processes sound-effect assets.
 - `media_qa.py` — checks exported video metadata and optionally scans for black frames, silence, integrated loudness (LUFS), and true peak (dBTP).
 - `visual_qa.py` — samples frames for dark/soft/near-static segments, optionally runs OCR and face-box analysis for unsafe text placement/small text/possible face overlap, and creates a contact sheet plus a human semantic-review scorecard.
-- `editorial_qa.py` — checks word-caption cue timing, chronological ordering, overlaps, long gaps, average reading pace, and optionally measures leading silence.\n- `editorial_intelligence.py` — optional Gemini multimodal review of video plus transcript, producing strict scores and timecoded edit recommendations; suggestions require human approval and never modify source footage.
+- `editorial_qa.py` — checks word-caption cue timing, chronological ordering, overlaps, long gaps, average reading pace, and optionally measures leading silence.
+- `editorial_intelligence.py` — optional Gemini multimodal review of video plus transcript, producing strict scores and timecoded edit recommendations; suggestions require human approval and never modify source footage.
 - `pipeline.py` — orchestrates clip discovery (optional), reframing, hook titles, optional captions/effects, and final technical QA.
 
 Markdown files document editing patterns, clip selection, UGC ad reconstruction, platform research, and channel workflows. These are working references, not all validated production standards. Check dates and evidence before treating platform or growth claims as current facts.
