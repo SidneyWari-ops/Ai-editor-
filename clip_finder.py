@@ -21,6 +21,7 @@ clip_<rank>_<type>_<score>_<time>.mp4. The report lists the hook line and a capt
 Output: Done/<video name>/clip_XX_<start>.mp4, report.json, verdicts.jsonl (resume cache)
 """
 import argparse
+import hashlib
 import json
 import subprocess
 import sys
@@ -66,6 +67,40 @@ def windows(total: float, size: int, step: int):
     while t < total:
         yield t, min(t + size, total)
         t += step
+
+
+def build_cache_identity(src: Path, rubric: str, args) -> dict:
+    """Identify the inputs that make cached model verdicts reusable."""
+    stat = src.stat()
+    return {
+        "source": str(src.resolve()),
+        "source_size": stat.st_size,
+        "source_mtime_ns": stat.st_mtime_ns,
+        "rubric_sha256": hashlib.sha256(rubric.encode("utf-8")).hexdigest(),
+        "engine": args.engine,
+        "model": args.decision_model if args.engine == "decisions" else args.model,
+        "window": args.window,
+        "step": args.step,
+        "segment": args.segment,
+    }
+
+
+def load_verdict_cache(path: Path) -> dict:
+    """Load JSONL verdicts, rejecting malformed rows instead of silently reusing partial data."""
+    cache = {}
+    if not path.is_file():
+        return cache
+    for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            verdict = json.loads(line)
+            if not isinstance(verdict, dict) or "start" not in verdict:
+                raise ValueError("missing start")
+            cache[float(verdict["start"])] = verdict
+        except (TypeError, ValueError, json.JSONDecodeError) as exc:
+            raise RuntimeError(f"Invalid verdict cache at {path}:{line_number}: {exc}") from exc
+    return cache
 
 
 def make_proxy(src: Path, start: float, length: float, dst: Path):
@@ -249,13 +284,28 @@ def main():
     work = out / "_proxy"
     work.mkdir(parents=True, exist_ok=True)
     cache_path = out / "verdicts.jsonl"
-    cache = {}
-    if cache_path.exists():
-        for line in cache_path.read_text(encoding="utf-8").splitlines():
-            v = json.loads(line)
-            cache[v["start"]] = v
-
+    cache_meta_path = out / "cache_meta.json"
     rubric = args.rubric.read_text(encoding="utf-8")
+    cache_identity = build_cache_identity(src, rubric, args)
+    previous_identity = None
+    if cache_meta_path.is_file():
+        try:
+            previous_identity = json.loads(cache_meta_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            previous_identity = None
+    cache_matches = previous_identity == cache_identity
+    if args.recut and not cache_matches:
+        sys.exit("--recut cache is missing or stale. Re-run clip discovery with the same source, rubric, model, and window settings.")
+    if not cache_matches:
+        cache_path.write_text("", encoding="utf-8")
+        for stale_proxy in work.glob("seg_*.mp4"):
+            stale_proxy.unlink()
+        for stale_window in work.glob("*_w*.mp4"):
+            stale_window.unlink()
+        cache_meta_path.write_text(json.dumps(cache_identity, indent=2), encoding="utf-8")
+
+    cache = load_verdict_cache(cache_path)
+
     judge = None if args.recut else (DecisionsJudge(args.decision_model, rubric) if args.engine == "decisions" else Judge(args.model, rubric))
     if args.recut and not cache:
         sys.exit(f"--recut needs an earlier run: no {cache_path}")

@@ -44,14 +44,23 @@ def frames(path: Path, start: float, dur: float, w: int, h: int, fps: float | No
     vf = f"scale={w}:{h}" + (f",fps={fps}" if fps else "")
     cmd = ["ffmpeg", "-v", "error", "-ss", str(start), "-t", str(dur), "-i", str(path), "-vf", vf,
            "-f", "rawvideo", "-pix_fmt", "bgr24", "-"]
-    p = subprocess.Popen(cmd, stdout=subprocess.PIPE)
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     n = w * h * 3
-    while True:
-        buf = p.stdout.read(n)
-        if len(buf) < n:
-            break
-        yield np.frombuffer(buf, np.uint8).reshape(h, w, 3)
-    p.wait()
+    try:
+        while True:
+            buf = p.stdout.read(n)
+            if not buf:
+                break
+            if len(buf) != n:
+                raise RuntimeError(f"FFmpeg returned a truncated video frame ({len(buf)} of {n} bytes)")
+            yield np.frombuffer(buf, np.uint8).reshape(h, w, 3)
+    finally:
+        if p.stdout:
+            p.stdout.close()
+    stderr = p.stderr.read().decode("utf-8", errors="replace") if p.stderr else ""
+    code = p.wait()
+    if code:
+        raise RuntimeError(f"FFmpeg frame decode failed (exit {code}): {stderr[-2000:]}")
 
 
 class Detector:
@@ -432,7 +441,7 @@ def main():
     if has_audio(src):
         enc += ["-ss", str(a.start), "-t", str(dur), "-i", str(src), "-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", "192k"]
     enc += ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-shortest", str(out)]
-    p = subprocess.Popen(enc, stdin=subprocess.PIPE)
+    p = subprocess.Popen(enc, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
     dbg = None
     if a.debug:
         dw, dh = 960, int(round(960 * H / W / 2) * 2)
@@ -448,7 +457,10 @@ def main():
         x0 = int(round(cx - cw / 2)); y0 = int(round(cy - ch / 2))
         x0 = min(max(x0, 0), W - int(cw)); y0 = min(max(y0, 0), H - int(ch))
         crop = img[y0:y0 + int(ch), x0:x0 + int(cw)]
-        p.stdin.write(cv2.resize(crop, (ow, oh), interpolation=cv2.INTER_LANCZOS4 if ow > cw else cv2.INTER_AREA).tobytes())
+        try:
+            p.stdin.write(cv2.resize(crop, (ow, oh), interpolation=cv2.INTER_LANCZOS4 if ow > cw else cv2.INTER_AREA).tobytes())
+        except (BrokenPipeError, OSError) as exc:
+            raise RuntimeError("FFmpeg encoder stopped while receiving reframed frames") from exc
         if dbg:
             k = dw / W
             d = cv2.resize(img, (dw, dh), interpolation=cv2.INTER_AREA)
@@ -457,9 +469,18 @@ def main():
                 cv2.circle(d, (int(s["x"] * k), int(s["y"] * k)), max(4, int(s["fh"] * k / 2)), (0, 220, 255), 2)
             cv2.rectangle(d, (int(x0 * k), int(y0 * k)), (int((x0 + cw) * k), int((y0 + ch) * k)), (60, 255, 60), 2)
             dbg.stdin.write(d.tobytes())
-    p.stdin.close(); p.wait()
+    p.stdin.close()
+    stderr = p.stderr.read().decode("utf-8", errors="replace") if p.stderr else ""
+    code = p.wait()
+    if code:
+        raise RuntimeError(f"FFmpeg encode failed (exit {code}): {stderr[-2000:]}")
+    if not out.is_file() or out.stat().st_size == 0:
+        raise RuntimeError(f"FFmpeg did not create a non-empty output: {out}")
     if dbg:
-        dbg.stdin.close(); dbg.wait()
+        dbg.stdin.close()
+        dbg_code = dbg.wait()
+        if dbg_code:
+            raise RuntimeError(f"FFmpeg debug encode failed (exit {dbg_code})")
         print(f"debug -> {dbg_out}")
     print(f"done -> {out}")
 

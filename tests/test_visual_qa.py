@@ -18,6 +18,31 @@ class VisualQaTests(unittest.TestCase):
         self.assertEqual(report["low_sharpness_frame_count"], 2)
         self.assertEqual(len(report["warnings"]), 2)
 
+    def test_hard_fails_when_half_of_samples_are_dark(self):
+        samples = [
+            {"mean_luma": 2.0, "dark_fraction": 0.99},
+            {"mean_luma": 4.0, "dark_fraction": 0.95},
+            {"mean_luma": 90.0, "dark_fraction": 0.01},
+        ]
+        failures = visual_qa.hard_failures_for_samples(samples, expected_samples=3)
+        self.assertEqual(len(failures), 1)
+        self.assertIn("half", failures[0])
+
+    def test_hard_fails_when_at_least_ten_percent_of_samples_are_missing(self):
+        samples = [{"mean_luma": 90.0, "dark_fraction": 0.0} for _ in range(8)]
+        failures = visual_qa.hard_failures_for_samples(samples, expected_samples=10)
+        self.assertEqual(len(failures), 1)
+        self.assertIn("decoded", failures[0])
+
+    def test_does_not_hard_fail_for_a_few_dark_frames(self):
+        samples = [
+            {"mean_luma": 2.0, "dark_fraction": 0.99},
+            {"mean_luma": 90.0, "dark_fraction": 0.0},
+            {"mean_luma": 90.0, "dark_fraction": 0.0},
+            {"mean_luma": 90.0, "dark_fraction": 0.0},
+        ]
+        self.assertEqual(visual_qa.hard_failures_for_samples(samples, 4), [])
+
     def test_reports_near_static_segments(self):
         samples = [
             {"timestamp": 0.0, "mean_luma": 90, "dark_fraction": 0,
