@@ -100,7 +100,7 @@ def run_stage(label: str, command: list[str], output: Path, inputs: list[Path],
         raise
 
 
-def require_tools(discover: bool = False, check_ffmpeg: bool = True, transcribe: bool = False, approved_edits: bool = False) -> None:
+def require_tools(discover: bool = False, check_ffmpeg: bool = True, transcribe: bool = False, approved_edits: bool = False, smart_edit_analysis: bool = False) -> None:
     if check_ffmpeg:
         missing = [name for name in ("ffmpeg", "ffprobe") if shutil.which(name) is None]
         if missing:
@@ -318,7 +318,7 @@ def main() -> int:
         if not args.approved_edit_plan.is_file():
             ap.error(f"approved edit plan not found: {args.approved_edit_plan}")
         args.approved_edit_plan = args.approved_edit_plan.resolve()
-    if args.visual_samples < 1 or args.visual_scan_fps <= 0:
+    if not 0.25 <= args.smart_edit_sample_fps <= 5:\n        ap.error("--smart-edit-sample-fps must be between 0.25 and 5")\n    if args.visual_samples < 1 or args.visual_scan_fps <= 0:
         ap.error("--visual-samples must be positive and --visual-scan-fps must be greater than zero")
     if args.layout == "split" and not 0.1 < args.split < 0.9:
         ap.error("--split must be between 0.1 and 0.9")
