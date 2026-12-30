@@ -69,6 +69,40 @@ def windows(total: float, size: int, step: int):
         t += step
 
 
+def build_cache_identity(src: Path, rubric: str, args) -> dict:
+    """Identify the inputs that make cached model verdicts reusable."""
+    stat = src.stat()
+    return {
+        "source": str(src.resolve()),
+        "source_size": stat.st_size,
+        "source_mtime_ns": stat.st_mtime_ns,
+        "rubric_sha256": hashlib.sha256(rubric.encode("utf-8")).hexdigest(),
+        "engine": args.engine,
+        "model": args.decision_model if args.engine == "decisions" else args.model,
+        "window": args.window,
+        "step": args.step,
+        "segment": args.segment,
+    }
+
+
+def load_verdict_cache(path: Path) -> dict:
+    """Load JSONL verdicts, rejecting malformed rows instead of silently reusing partial data."""
+    cache = {}
+    if not path.is_file():
+        return cache
+    for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            verdict = json.loads(line)
+            if not isinstance(verdict, dict) or "start" not in verdict:
+                raise ValueError("missing start")
+            cache[float(verdict["start"])] = verdict
+        except (TypeError, ValueError, json.JSONDecodeError) as exc:
+            raise RuntimeError(f"Invalid verdict cache at {path}:{line_number}: {exc}") from exc
+    return cache
+
+
 def make_proxy(src: Path, start: float, length: float, dst: Path):
     """Low-res, low-fps proxy of one segment. Keeps uploads and tokens small."""
     if dst.exists():
@@ -252,18 +286,7 @@ def main():
     cache_path = out / "verdicts.jsonl"
     cache_meta_path = out / "cache_meta.json"
     rubric = args.rubric.read_text(encoding="utf-8")
-    source_stat = src.stat()
-    cache_identity = {
-        "source": str(src.resolve()),
-        "source_size": source_stat.st_size,
-        "source_mtime_ns": source_stat.st_mtime_ns,
-        "rubric_sha256": hashlib.sha256(rubric.encode("utf-8")).hexdigest(),
-        "engine": args.engine,
-        "model": args.decision_model if args.engine == "decisions" else args.model,
-        "window": args.window,
-        "step": args.step,
-        "segment": args.segment,
-    }
+    cache_identity = build_cache_identity(src, rubric, args)
     previous_identity = None
     if cache_meta_path.is_file():
         try:
@@ -281,18 +304,7 @@ def main():
             stale_window.unlink()
         cache_meta_path.write_text(json.dumps(cache_identity, indent=2), encoding="utf-8")
 
-    cache = {}
-    if cache_path.exists():
-        for line_number, line in enumerate(cache_path.read_text(encoding="utf-8").splitlines(), 1):
-            if not line.strip():
-                continue
-            try:
-                verdict = json.loads(line)
-                if not isinstance(verdict, dict) or "start" not in verdict:
-                    raise ValueError("missing start")
-                cache[float(verdict["start"])] = verdict
-            except (TypeError, ValueError, json.JSONDecodeError) as exc:
-                raise RuntimeError(f"Invalid verdict cache at {cache_path}:{line_number}: {exc}") from exc
+    cache = load_verdict_cache(cache_path)
 
     judge = None if args.recut else (DecisionsJudge(args.decision_model, rubric) if args.engine == "decisions" else Judge(args.model, rubric))
     if args.recut and not cache:
