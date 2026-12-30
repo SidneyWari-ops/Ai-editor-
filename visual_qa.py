@@ -114,6 +114,8 @@ def inspect_overlay_frame(frame, cv2, width: int, height: int) -> dict:
         else:
             result['warnings'].append('OCR scan failed: ' + str(exc))
     result.update(assess_overlay_boxes(text_boxes, face_boxes, width, height))
+    result['text_boxes'] = text_boxes
+    result['face_boxes'] = face_boxes
     if result['unsafe_text_box_indices']:
         result['warnings'].append('Detected text near platform UI/edge exclusion zones; inspect placement')
     if result['possibly_small_text_box_indices']:
