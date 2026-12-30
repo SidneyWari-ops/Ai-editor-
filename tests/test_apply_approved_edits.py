@@ -27,6 +27,13 @@ class ApprovedEditPlanTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             approved_removals(report, 10)
 
+    def test_rejects_non_finite_approved_interval(self):
+        report = {"edit_recommendations": [
+            {"start_seconds": float("nan"), "end_seconds": 2, "operation": "remove", "approved": True}
+        ]}
+        with self.assertRaises(ValueError):
+            approved_removals(report, 10)
+
     def test_rejects_removing_entire_clip(self):
         report = {"edit_recommendations": [
             {"start_seconds": 0, "end_seconds": 10, "operation": "remove", "approved": True}
