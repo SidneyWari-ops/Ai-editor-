@@ -1,3 +1,3 @@
 {
-  "install": "(dpkg -s ffmpeg tesseract-ocr libgl1 libglib2.0-0 >/dev/null 2>&1 || (sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ffmpeg tesseract-ocr libgl1 libglib2.0-0)) && python3 -m pip install --no-input -r requirements.txt -r requirements-visual-qa.txt -r requirements-transcription.txt 'opencv-python<5'"
+  "install": "(dpkg -s ffmpeg tesseract-ocr libgl1 libglib2.0-0 >/dev/null 2>&1 || (sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ffmpeg tesseract-ocr libgl1 libglib2.0-0)) && python3 -m pip install --no-input -r requirements.txt -r requirements-visual-qa.txt -r requirements-transcription.txt"
 }
