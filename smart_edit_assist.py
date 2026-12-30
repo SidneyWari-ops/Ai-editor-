@@ -42,6 +42,8 @@ def probe(path: Path) -> dict:
 
 def decode_audio_envelope(path: Path, sample_rate: int = 11025, hop_seconds: float = 0.02) -> np.ndarray:
     """Decode mono float audio and return short-window RMS values."""
+    if sample_rate <= 0 or not math.isfinite(hop_seconds) or hop_seconds <= 0:
+        raise ValueError("sample_rate and hop_seconds must be positive and finite.")
     command = ["ffmpeg", "-v", "error", "-i", str(path), "-vn", "-ac", "1",
                "-ar", str(sample_rate), "-f", "f32le", "pipe:1"]
     result = subprocess.run(command, check=True, capture_output=True)
@@ -58,6 +60,13 @@ def decode_audio_envelope(path: Path, sample_rate: int = 11025, hop_seconds: flo
 
 def detect_beats(envelope: np.ndarray, hop_seconds: float = 0.02) -> dict:
     """Estimate a plausible beat grid from RMS novelty autocorrelation."""
+    if not math.isfinite(hop_seconds) or hop_seconds <= 0:
+        raise ValueError("hop_seconds must be positive and finite.")
+    envelope = np.asarray(envelope, dtype=np.float64)
+    if envelope.ndim != 1:
+        raise ValueError("Audio envelope must be one-dimensional.")
+    if not np.all(np.isfinite(envelope)):
+        raise ValueError("Audio envelope contains non-finite values.")
     if envelope.size < 100:
         return {"bpm": None, "confidence": 0.0, "beats_seconds": []}
     novelty = np.maximum(0.0, np.diff(envelope, prepend=envelope[0]))
@@ -118,6 +127,12 @@ def detect_silences(path: Path, minimum: float = 0.55, noise_db: float = -42.0) 
 def detect_face_punchins(path: Path, duration: float, width: int, height: int,
                          sample_fps: float = 1.5, max_suggestions: int = 8) -> list[dict]:
     """Sample faces and suggest stable, source-pixel zoom boxes around clear subjects."""
+    if not math.isfinite(sample_fps) or not 0.25 <= sample_fps <= 5:
+        raise ValueError("sample_fps must be finite and between 0.25 and 5.")
+    if not math.isfinite(duration) or duration <= 0 or width <= 0 or height <= 0:
+        raise ValueError("Video duration and dimensions must be positive and finite.")
+    if max_suggestions < 0:
+        raise ValueError("max_suggestions cannot be negative.")
     if cv2 is None:
         return []
     cap = cv2.VideoCapture(str(path))
@@ -219,8 +234,10 @@ def main() -> int:
     args = parser.parse_args()
     if not args.video.is_file():
         parser.error(f"video not found: {args.video}")
-    if not 0.25 <= args.sample_fps <= 5:
-        parser.error("--sample-fps must be between 0.25 and 5")
+    if not math.isfinite(args.sample_fps) or not 0.25 <= args.sample_fps <= 5:
+        parser.error("--sample-fps must be finite and between 0.25 and 5")
+    if args.out.resolve() == args.video.resolve():
+        parser.error("--out must differ from the input video; source media is never overwritten")
     try:
         report = analyse(args.video, args.sample_fps)
         args.out.parent.mkdir(parents=True, exist_ok=True)

@@ -1,7 +1,7 @@
 import unittest
 import numpy as np
 
-from smart_edit_assist import detect_beats
+from smart_edit_assist import detect_beats, decode_audio_envelope, detect_face_punchins
 
 
 class SmartEditAssistTests(unittest.TestCase):
@@ -20,6 +20,24 @@ class SmartEditAssistTests(unittest.TestCase):
         self.assertGreaterEqual(result["bpm"], 60)
         self.assertLessEqual(result["bpm"], 200)
         self.assertGreater(len(result["beats_seconds"]), 10)
+
+    def test_invalid_hop_is_rejected(self):
+        with self.assertRaises(ValueError):
+            detect_beats(np.ones(100), 0)
+
+    def test_non_finite_envelope_is_rejected(self):
+        values = np.ones(100)
+        values[4] = np.nan
+        with self.assertRaises(ValueError):
+            detect_beats(values)
+
+    def test_invalid_audio_decode_parameters_are_rejected(self):
+        with self.assertRaises(ValueError):
+            decode_audio_envelope(None, hop_seconds=0)
+
+    def test_invalid_face_sampling_rate_is_rejected_even_without_opencv(self):
+        with self.assertRaises(ValueError):
+            detect_face_punchins(None, 10, 1920, 1080, sample_fps=0)
 
     def test_short_envelope_is_safe(self):
         result = detect_beats(np.ones(20, dtype=np.float32))
