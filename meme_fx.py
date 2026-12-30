@@ -30,7 +30,25 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 SFX_DIR = ROOT / "assets" / "sfx"
-FONT = Path("C:/Windows/Fonts/impact.ttf")
+FONT_CANDIDATES = [
+    Path("C:/Windows/Fonts/impact.ttf"),
+    Path("C:/Windows/Fonts/ariblk.ttf"),
+    Path("C:/Windows/Fonts/arialbd.ttf"),
+    Path("/System/Library/Fonts/Supplemental/Impact.ttf"),
+    Path("/System/Library/Fonts/Supplemental/Arial Black.ttf"),
+    Path("/System/Library/Fonts/Supplemental/Arial Bold.ttf"),
+    Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
+    Path("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"),
+    Path("/usr/share/fonts/truetype/freefont/FreeSansBold.ttf"),
+]
+FONT = FONT_CANDIDATES[0]
+
+
+def find_font() -> Path:
+    for candidate in FONT_CANDIDATES:
+        if candidate.exists():
+            return candidate
+    raise FileNotFoundError("No supported bold font found for meme_fx text overlays.")
 
 # a preset is a small bundle of cues sharing one start time
 PRESETS = {
@@ -114,7 +132,7 @@ def sfx_path(name: str) -> Path:
 def build(video: Path, cues, out: Path):
     W, H, dur, has_audio = probe(video)
     work = Path(tempfile.mkdtemp(prefix="memefx_"))
-    shutil.copy(FONT, work / "font.ttf")  # relative names keep Windows paths out of the filter
+    shutil.copy(find_font(), work / "font.ttf")  # relative names keep Windows paths out of the filter
     inputs = ["-i", str(video.resolve())]
     vchain, achain, amix = [], [], []
     v = "[0:v]"

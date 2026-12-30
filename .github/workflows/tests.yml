@@ -44,27 +44,54 @@ jobs:
           assert os.path.exists(haar), f'Haar cascade missing: {haar}'
           print('cv2:', cv2.__version__, 'tesseract:', pytesseract.get_tesseract_version())
           "
-      - name: Run synthetic FFmpeg and QA smoke test
+      - name: Run synthetic FFmpeg and pipeline E2E smoke test
         run: |
+          set -e
           tmpdir=$(mktemp -d)
           trap 'rm -rf "$tmpdir"' EXIT
+          mkdir -p "$tmpdir/captions" "$tmpdir/out"
           ffmpeg -hide_banner -loglevel error \
-            -f lavfi -i testsrc=duration=5:size=320x568:rate=30 \
-            -f lavfi -i sine=frequency=440:duration=5 \
-            -shortest "$tmpdir/test.mp4"
-          python media_qa.py "$tmpdir/test.mp4" --json "$tmpdir/media.json" --min-width 320 --min-height 568
-          python visual_qa.py "$tmpdir/test.mp4" --json "$tmpdir/visual.json" --contact-sheet "$tmpdir/sheet.jpg" --samples 2 --scan-fps 1.0
-          python smart_edit_assist.py "$tmpdir/test.mp4" --out "$tmpdir/smart.json"
+            -f lavfi -i testsrc=duration=6:size=640x360:rate=30 \
+            -f lavfi -i sine=frequency=440:duration=6 \
+            -shortest "$tmpdir/clip.mp4"
+          cp examples/captions.example.json "$tmpdir/captions/clip.json"
+          cat > "$tmpdir/approved.json" <<'EOF'
+          {
+            "edit_recommendations": [
+              {
+                "start_seconds": 3.0,
+                "end_seconds": 3.5,
+                "action": "trim test pause",
+                "reason": "smoke test approved edit",
+                "priority": "low",
+                "approved": true,
+                "operation": "remove"
+              }
+            ]
+          }
+          EOF
+          python pipeline.py "$tmpdir/clip.mp4" \
+            --out "$tmpdir/out" \
+            --hook-text "TEST HOOK" \
+            --captions-dir "$tmpdir/captions" \
+            --approved-edit-plan "$tmpdir/approved.json" \
+            --smart-edit-analysis \
+            --visual-samples 2 \
+            --visual-scan-fps 1.0
           python -c "
           import json, os, sys
-          d = sys.argv[1]
-          for name in ('media.json', 'visual.json', 'smart.json', 'sheet.jpg'):
+          d = os.path.join(sys.argv[1], 'out', 'clip')
+          for name in ('clip_qa.json', 'clip_editorial_qa.json', 'clip_visual_qa.json',
+                       'clip_visual_contact_sheet.jpg', 'clip_smart_edit_analysis.json', 'stage_manifest.json'):
               p = os.path.join(d, name)
               assert os.path.exists(p) and os.path.getsize(p) > 0, f'Missing or empty: {p}'
-          visual = json.load(open(os.path.join(d, 'visual.json')))
+          qa = json.load(open(os.path.join(d, 'clip_qa.json')))
+          dur = qa.get('duration_seconds', 0)
+          assert 5.2 <= dur <= 5.8, f'Expected ~5.5s after 0.5s approved removal, got {dur}s'
+          visual = json.load(open(os.path.join(d, 'clip_visual_qa.json')))
           overlay = visual.get('overlay_scan') or {}
           assert overlay.get('enabled') is True, f'Overlay scan disabled: {overlay}'
           assert overlay.get('ocr_frames_available', 0) >= 1, f'OCR not available: {overlay}'
           assert overlay.get('face_detection_frames_available', 0) >= 1, f'Face detector not available: {overlay}'
-          print('Smoke test artifacts verified OK')
+          print('Pipeline E2E smoke test artifacts verified OK (duration:', dur, 's)')
           " "$tmpdir"
