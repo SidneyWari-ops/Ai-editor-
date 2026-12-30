@@ -46,6 +46,19 @@ def summarize_samples(samples: list[dict], blur_threshold: float = 35.0,
     }
 
 
+def hard_failures_for_samples(samples: list[dict], expected_samples: int) -> list[str]:
+    """Return only severe export failures; softer issues remain review warnings."""
+    failures = []
+    dark_count = sum(1 for s in samples
+                     if s.get("mean_luma", 255) < 12 and s.get("dark_fraction", 0) >= 0.90)
+    missed = max(0, expected_samples - len(samples))
+    if dark_count / max(1, len(samples)) >= 0.5:
+        failures.append("At least half of sampled frames are almost entirely dark")
+    if missed / max(1, expected_samples) >= 0.1:
+        failures.append("At least 10% of scheduled frame samples could not be decoded")
+    return failures
+
+
 def inspect_video(video: Path, sample_count: int = 12, scan_fps: float = 2.0,
                   blur_threshold: float = 35.0, contact_sheet: Path | None = None) -> dict:
     if not video.is_file():
@@ -113,11 +126,7 @@ def inspect_video(video: Path, sample_count: int = 12, scan_fps: float = 2.0,
     edge_black = [s for s in metrics if s["edge_black_fraction"] >= 0.92]
     decode_expected = total_samples
     decode_missed = max(0, decode_expected - len(metrics))
-    hard_failures = []
-    if len(dark) / max(1, len(metrics)) >= 0.5:
-        hard_failures.append("At least half of sampled frames are almost entirely dark")
-    if decode_missed / max(1, decode_expected) >= 0.1:
-        hard_failures.append("At least 10% of scheduled frame samples could not be decoded")
+    hard_failures = hard_failures_for_samples(metrics, decode_expected)
     report = {
         "file": str(video),
         "duration_seconds": round(duration, 3),
