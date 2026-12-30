@@ -41,8 +41,7 @@ def stage_fingerprint(command: list[str], inputs: list[Path]) -> str:
 
 
 def run_step(label: str, command: list[str], dry_run: bool = False) -> None:
-    print(f"
-== {label} ==")
+    print(f"\n== {label} ==")
     print(subprocess.list2cmdline(command))
     if dry_run:
         return
@@ -345,8 +344,7 @@ def main() -> int:
         manifest_path = work / "pipeline_manifest.json"
         if not args.dry_run:
             atomic_json(manifest_path, manifest)
-        print(f"
-Pipeline {'plan' if args.dry_run else 'manifest'}: {manifest_path}")
+        print(f"\nPipeline {'plan' if args.dry_run else 'manifest'}: {manifest_path}")
         return 0
     except (PipelineError, OSError, ValueError, subprocess.CalledProcessError) as exc:
         print(f"PIPELINE FAILED: {exc}", file=sys.stderr)
