@@ -105,7 +105,7 @@ def require_tools(discover: bool = False, check_ffmpeg: bool = True, transcribe:
         missing = [name for name in ("ffmpeg", "ffprobe") if shutil.which(name) is None]
         if missing:
             raise PipelineError("Missing required executable(s) on PATH: " + ", ".join(missing))
-    required = ["auto_reframe.py", "hook_title.py", "premium_captions.py", "meme_fx.py", "media_qa.py", "editorial_qa.py", "visual_qa.py"]
+    required = ["auto_reframe.py", "hook_title.py", "premium_captions.py", "meme_fx.py", "media_qa.py", "editorial_qa.py", "visual_qa.py", "editorial_intelligence.py"]
     if discover:
         required.append("clip_finder.py")
     if transcribe:
@@ -243,13 +243,26 @@ def process_clip(clip: Path, output_dir: Path, report: Path | None, args, dry_ru
               state, state_path, args.resume, dry_run, extra_outputs=[contact_sheet])
     steps.append({"stage": "visual_qa", "report": str(visual_json),
                   "contact_sheet": str(contact_sheet)})
+    intelligence_json = None
+    if args.editorial_intelligence:
+        intelligence_json = output_dir / f"{stem}_editorial_intelligence.json"
+        intelligence_cmd = [sys.executable, str(ROOT / "editorial_intelligence.py"),
+                            str(current), "--out", str(intelligence_json),
+                            "--model", args.editorial_model]
+        if words_file and words_file.is_file():
+            intelligence_cmd += ["--transcript", str(words_file)]
+        intelligence_inputs = [current] + ([words_file] if words_file and words_file.is_file() else [])
+        run_stage("multimodal_editorial_intelligence", intelligence_cmd, intelligence_json,
+                  intelligence_inputs, state, state_path, args.resume, dry_run)
+        steps.append({"stage": "multimodal_editorial_intelligence", "report": str(intelligence_json)})
     state["updated_utc"] = datetime.now(timezone.utc).isoformat()
     if not dry_run:
         atomic_json(state_path, state)
     return {"source": str(clip), "final": str(current), "steps": steps,
             "qa_report": str(qa_json), "editorial_qa_report": str(editorial_json),
             "stage_manifest": str(state_path), "visual_qa_report": str(visual_json),
-            "visual_contact_sheet": str(contact_sheet)}
+            "visual_contact_sheet": str(contact_sheet),
+            "editorial_intelligence_report": str(intelligence_json) if intelligence_json else None}
 
 
 def probe_duration(path: Path) -> float:
@@ -279,6 +292,9 @@ def main() -> int:
     ap.add_argument("--transcription-compute-type", default="int8")
     ap.add_argument("--visual-samples", type=int, default=12)
     ap.add_argument("--visual-scan-fps", type=float, default=2.0)
+    ap.add_argument("--editorial-intelligence", action="store_true",
+                    help="run an optional multimodal Gemini review with timecoded edit suggestions")
+    ap.add_argument("--editorial-model", default="gemini-2.5-flash")
     ap.add_argument("--effects-dir", type=Path)
     ap.add_argument("--scan-events", action="store_true")
     ap.add_argument("--allow-no-audio", action="store_true")
