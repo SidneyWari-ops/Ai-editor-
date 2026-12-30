@@ -41,9 +41,18 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 FONT_CANDIDATES = [
-    "C:/Windows/Fonts/seguibl.ttf",   # Segoe UI Black: heaviest clean geometric-ish sans on this machine
+    # Windows
+    "C:/Windows/Fonts/seguibl.ttf",   # Segoe UI Black: heaviest clean geometric-ish sans on Windows
     "C:/Windows/Fonts/ariblk.ttf",
     "C:/Windows/Fonts/impact.ttf",
+    # macOS
+    "/System/Library/Fonts/Supplemental/Impact.ttf",
+    "/System/Library/Fonts/Supplemental/Arial Black.ttf",
+    "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+    # Linux
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+    "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf",
 ]
 S = 2                                  # supersample factor
 W_DEF, H_DEF, FPS_DEF = 1080, 1920, 30
