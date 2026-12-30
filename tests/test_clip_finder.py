@@ -49,14 +49,14 @@ class ClipFinderTests(unittest.TestCase):
     def test_load_verdict_cache_skips_blank_lines_and_keys_by_float_start(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "verdicts.jsonl"
-            path.write_text('\\n{"start": 1, "clip": true}\\n', encoding="utf-8")
+            path.write_text('\n{"start": 1, "clip": true}\n', encoding="utf-8")
             cache = clip_finder.load_verdict_cache(path)
         self.assertTrue(cache[1.0]["clip"])
 
     def test_load_verdict_cache_rejects_corrupt_rows(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "verdicts.jsonl"
-            path.write_text("not-json\\n", encoding="utf-8")
+            path.write_text("not-json\n", encoding="utf-8")
             with self.assertRaises(RuntimeError):
                 clip_finder.load_verdict_cache(path)
 
