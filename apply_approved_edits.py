@@ -52,6 +52,55 @@ def keep_expression(removals: list[tuple[float, float]]) -> str:
     return f"not({excluded})"
 
 
+def kept_intervals(removals: list[tuple[float, float]], duration: float) -> list[tuple[float, float]]:
+    """Return the complement intervals to keep after subtracting sorted, merged removals."""
+    if not removals:
+        return [(0.0, duration)]
+    keeps: list[tuple[float, float]] = []
+    cursor = 0.0
+    for start, end in removals:
+        if start - cursor > 0.001:
+            keeps.append((cursor, start))
+        cursor = max(cursor, end)
+    if duration - cursor > 0.001:
+        keeps.append((cursor, duration))
+    return keeps
+
+
+def build_concat_filter(keeps: list[tuple[float, float]], has_audio: bool) -> tuple[str, list[str]]:
+    """Build a trim/atrim + concat filtergraph (avoids FFmpeg 8.0/8.0.1 aselect passthrough bug)."""
+    if len(keeps) == 1:
+        start, end = keeps[0]
+        filters = [f"[0:v:0]trim=start={start:.6f}:end={end:.6f},setpts=PTS-STARTPTS[v]"]
+        maps = ["-map", "[v]"]
+        if has_audio:
+            filters.append(f"[0:a:0]atrim=start={start:.6f}:end={end:.6f},asetpts=PTS-STARTPTS[a]")
+            maps += ["-map", "[a]"]
+        return ";".join(filters), maps
+
+    filters: list[str] = []
+    n = len(keeps)
+    v_labels = [f"vs{i}" for i in range(n)]
+    filters.append(f"[0:v:0]split={n}{''.join(f'[{lbl}]' for lbl in v_labels)}")
+    if has_audio:
+        a_labels = [f"as{i}" for i in range(n)]
+        filters.append(f"[0:a:0]asplit={n}{''.join(f'[{lbl}]' for lbl in a_labels)}")
+    concat_inputs: list[str] = []
+    for idx, (start, end) in enumerate(keeps):
+        filters.append(f"[{v_labels[idx]}]trim=start={start:.6f}:end={end:.6f},setpts=PTS-STARTPTS[v{idx}]")
+        concat_inputs.append(f"[v{idx}]")
+        if has_audio:
+            filters.append(f"[{a_labels[idx]}]atrim=start={start:.6f}:end={end:.6f},asetpts=PTS-STARTPTS[a{idx}]")
+            concat_inputs.append(f"[a{idx}]")
+    if has_audio:
+        filters.append(f"{''.join(concat_inputs)}concat=n={n}:v=1:a=1[v][a]")
+        maps = ["-map", "[v]", "-map", "[a]"]
+    else:
+        filters.append(f"{''.join(concat_inputs)}concat=n={n}:v=1:a=0[v]")
+        maps = ["-map", "[v]"]
+    return ";".join(filters), maps
+
+
 def probe_media(path: Path) -> tuple[float, bool]:
     result = subprocess.run(
         ["ffprobe", "-v", "error", "-show_entries", "format=duration:stream=codec_type",
@@ -75,14 +124,10 @@ def apply_plan(video: Path, plan: Path, output: Path) -> list[tuple[float, float
         shutil.copy2(video, output)
         return removals
 
-    keep = keep_expression(removals)
-    filters = [f"[0:v:0]select='{keep}',setpts=N/(FRAME_RATE*TB)[v]"]
-    maps = ["-map", "[v]"]
-    if has_audio:
-        filters.append(f"[0:a:0]aselect='{keep}',asetpts=N/SR/TB[a]")
-        maps += ["-map", "[a]"]
+    keeps = kept_intervals(removals, duration)
+    filter_complex, maps = build_concat_filter(keeps, has_audio)
     command = ["ffmpeg", "-hide_banner", "-y", "-i", str(video),
-               "-filter_complex", ";".join(filters), *maps,
+               "-filter_complex", filter_complex, *maps,
                "-c:v", "libx264", "-preset", "medium", "-crf", "18"]
     if has_audio:
         command += ["-c:a", "aac", "-b:a", "192k"]
