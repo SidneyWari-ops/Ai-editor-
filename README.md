@@ -25,7 +25,7 @@ Markdown files document editing patterns, clip selection, UGC ad reconstruction,
 
 Most scripts, docs, and audio assets currently live at the repository root. Scripts currently live at the repository root; run them from the repository root or use absolute paths.
 
-Windows is the primary documented environment. The setup scripts reference Python 3.12. FFmpeg and FFprobe must be installed and available on `PATH`. Dependencies vary by tool; a consolidated, tested dependency manifest is still pending. The clip finder requires `GEMINI_API_KEY`. Auto-reframe requires OpenCV and NumPy; YuNet model support is optional and requires its model file.
+Windows is the primary documented environment. The setup scripts reference Python 3.12. FFmpeg and FFprobe must be installed and available on `PATH`. Dependencies vary by tool; a consolidated, tested dependency manifest is still pending. The clip finder requires `GEMINI_API_KEY`. Auto-reframe requires OpenCV and NumPy; YuNet model support is optional and requires its model file. Clip-finder verdict caches are now bound to the source file metadata, rubric contents, engine/model, and window settings; stale verdicts and proxy files are invalidated automatically. `--recut` refuses a cache whose identity does not match.
 
 ## Quick start
 
