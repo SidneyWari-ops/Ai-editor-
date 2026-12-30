@@ -17,8 +17,8 @@ A local-first toolkit for turning long-form creator and gaming footage into shor
 - `media_qa.py` — checks exported video metadata and optionally scans for black frames, silence, integrated loudness (LUFS), and true peak (dBTP).
 - `visual_qa.py` — samples frames for dark/soft/near-static segments, optionally runs OCR and face-box analysis for unsafe text placement/small text/possible face overlap, and creates a contact sheet plus a human semantic-review scorecard.
 - `editorial_qa.py` — checks word-caption cue timing, chronological ordering, overlaps, long gaps, average reading pace, and optionally measures leading silence.
-- `editorial_intelligence.py` — optional Gemini multimodal review of video plus transcript, producing strict scores and timecoded edit recommendations; suggestions require human approval and never modify source footage.
-- `pipeline.py` — orchestrates clip discovery (optional), reframing, hook titles, optional captions/effects, and final technical QA.
+- `editorial_intelligence.py` — optional Gemini multimodal review of video plus transcript, producing strict scores and timecoded edit recommendations; suggestions require human approval and never modify source footage.\n- `apply_approved_edits.py` — applies only human-approved removal intervals from an editorial report; unapproved model suggestions are ignored.
+- `pipeline.py` — orchestrates clip discovery (optional), reframing, hook titles, optional captions/effects, approved edit plans, and final technical/visual/editorial QA.
 
 Markdown files document editing patterns, clip selection, UGC ad reconstruction, platform research, and channel workflows. These are working references, not all validated production standards. Check dates and evidence before treating platform or growth claims as current facts.
 
@@ -141,6 +141,30 @@ python pipeline.py "RAW/clip.mp4" --captions-dir edit_data/captions --transcribe
 ```
 
 This requires `GEMINI_API_KEY` and the `google-genai` dependency. The model may miss details or misinterpret fast action, sarcasm, overlapping speakers and visual context; verify recommendations against the source before applying them. Use `--editorial-model` to select a supported Gemini model.
+
+### Human-approved edit loop (optional)
+
+The editorial model never cuts footage by itself. To apply a recommendation, open the generated editorial JSON and add both `"approved": true` and `"operation": "remove"` to the exact recommendation you want removed. Leave all other suggestions untouched. Example:
+
+```json
+{
+  "start_seconds": 12.4,
+  "end_seconds": 13.1,
+  "action": "trim the pause",
+  "reason": "The pause adds no context.",
+  "priority": "medium",
+  "approved": true,
+  "operation": "remove"
+}
+```
+
+Then run the pipeline with that edited report:
+
+```powershell
+python pipeline.py "RAW/clip.mp4" --approved-edit-plan "Done/clip_editorial_review.json" --editorial-intelligence
+```
+
+The approved-edit stage runs before final technical, timing and visual QA. The final multimodal review then evaluates the rendered result. Only explicit `approved: true` + `operation: "remove"` intervals are applied; model suggestions remain inert by default. Overlapping intervals are merged, invalid/out-of-range intervals fail safely, and the original source is never overwritten. This first version supports removals only; punch-ins, speed changes and caption rewrites remain advisory.
 
 ## Suggested manual workflow
 

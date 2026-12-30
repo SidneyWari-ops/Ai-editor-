@@ -100,7 +100,7 @@ def run_stage(label: str, command: list[str], output: Path, inputs: list[Path],
         raise
 
 
-def require_tools(discover: bool = False, check_ffmpeg: bool = True, transcribe: bool = False) -> None:
+def require_tools(discover: bool = False, check_ffmpeg: bool = True, transcribe: bool = False, approved_edits: bool = False) -> None:
     if check_ffmpeg:
         missing = [name for name in ("ffmpeg", "ffprobe") if shutil.which(name) is None]
         if missing:
@@ -251,7 +251,10 @@ def process_clip(clip: Path, output_dir: Path, report: Path | None, args, dry_ru
                             "--model", args.editorial_model]
         if words_file and words_file.is_file():
             intelligence_cmd += ["--transcript", str(words_file)]
+        rubric_file = ROOT / "clip_rubric.md"
         intelligence_inputs = [current] + ([words_file] if words_file and words_file.is_file() else [])
+        if rubric_file.is_file():
+            intelligence_inputs.append(rubric_file)
         run_stage("multimodal_editorial_intelligence", intelligence_cmd, intelligence_json,
                   intelligence_inputs, state, state_path, args.resume, dry_run)
         steps.append({"stage": "multimodal_editorial_intelligence", "report": str(intelligence_json)})
@@ -295,6 +298,8 @@ def main() -> int:
     ap.add_argument("--editorial-intelligence", action="store_true",
                     help="run an optional multimodal Gemini review with timecoded edit suggestions")
     ap.add_argument("--editorial-model", default="gemini-2.5-flash")
+    ap.add_argument("--approved-edit-plan", type=Path,
+                    help="apply only intervals explicitly marked approved=true and operation=remove in an editorial JSON report")
     ap.add_argument("--effects-dir", type=Path)
     ap.add_argument("--scan-events", action="store_true")
     ap.add_argument("--allow-no-audio", action="store_true")
@@ -309,12 +314,17 @@ def main() -> int:
         ap.error("--transcribe requires --captions-dir")
     if args.hook_text and args.discover:
         ap.error("--hook-text is for a single clip; discovery titles come from the clip_finder report")
+    if args.approved_edit_plan:
+        if not args.approved_edit_plan.is_file():
+            ap.error(f"approved edit plan not found: {args.approved_edit_plan}")
+        args.approved_edit_plan = args.approved_edit_plan.resolve()
     if args.visual_samples < 1 or args.visual_scan_fps <= 0:
         ap.error("--visual-samples must be positive and --visual-scan-fps must be greater than zero")
     if args.layout == "split" and not 0.1 < args.split < 0.9:
         ap.error("--split must be between 0.1 and 0.9")
     try:
-        require_tools(args.discover, check_ffmpeg=not args.dry_run, transcribe=args.transcribe)
+        require_tools(args.discover, check_ffmpeg=not args.dry_run, transcribe=args.transcribe,
+                      approved_edits=bool(args.approved_edit_plan))
         work = args.out.resolve()
         work.mkdir(parents=True, exist_ok=True)
         report = None
