@@ -43,6 +43,22 @@ class VisualQaTests(unittest.TestCase):
         ]
         self.assertEqual(visual_qa.hard_failures_for_samples(samples, 4), [])
 
+    def test_flags_text_near_platform_ui_safe_area(self):
+        report = visual_qa.assess_overlay_boxes([(900, 1700, 150, 50)], [], 1080, 1920)
+        self.assertEqual(report['unsafe_text_box_indices'], [0])
+
+    def test_flags_small_text(self):
+        report = visual_qa.assess_overlay_boxes([(100, 100, 200, 10)], [], 1080, 1920)
+        self.assertEqual(report['possibly_small_text_box_indices'], [0])
+
+    def test_flags_text_face_intersection(self):
+        report = visual_qa.assess_overlay_boxes([(100, 100, 200, 100)], [(150, 120, 200, 200)], 1080, 1920)
+        self.assertEqual(len(report['face_overlap_candidates']), 1)
+
+    def test_semantic_review_is_explicitly_human_required(self):
+        report = visual_qa.semantic_review_template()
+        self.assertEqual(report['status'], 'human_review_required')
+        self.assertIsNone(report['scores']['hook_clarity_1_to_5'])
     def test_reports_near_static_segments(self):
         samples = [
             {"timestamp": 0.0, "mean_luma": 90, "dark_fraction": 0,
