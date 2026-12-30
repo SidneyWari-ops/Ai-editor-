@@ -29,7 +29,7 @@ def approved_removals(report: dict, duration: float) -> list[tuple[float, float]
             start, end = float(item["start_seconds"]), float(item["end_seconds"])
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError(f"Approved removal #{index + 1} has invalid timestamps.") from exc
-        if start < 0 or end <= start or end > duration:
+        if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start or end > duration:
             raise ValueError(f"Approved removal #{index + 1} is outside the {duration:.3f}s source.")
         intervals.append((start, end))
     intervals.sort()
