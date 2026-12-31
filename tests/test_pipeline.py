@@ -316,7 +316,7 @@ class PipelineTests(unittest.TestCase):
         self.assertIn("2.5", command)
         self.assertIn("outline", command)
         self.assertIn("CRAZY", command)
-        self.assertIn(str(configs / "clip_01.json"), hook_calls[0][3])
+        self.assertIn(configs / "clip_01.json", hook_calls[0][3])
 
 if __name__ == "__main__":
     unittest.main()
