@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import shutil
 import subprocess
 import sys
@@ -148,6 +149,36 @@ def transcript_is_usable(path: Path) -> bool:
     return False
 
 
+def load_clip_config(config_dir: Path | None, stem: str) -> tuple[dict, Path | None]:
+    """Load validated per-clip settings from <config_dir>/<video-stem>.json."""
+    if config_dir is None:
+        return {}, None
+    path = config_dir / f"{stem}.json"
+    if not path.is_file():
+        return {}, None
+    try:
+        config = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise PipelineError(f"Cannot read per-clip config {path}: {exc}") from exc
+    if not isinstance(config, dict):
+        raise PipelineError(f"Per-clip config must be a JSON object: {path}")
+    allowed = {"hook_text", "hook_duration", "hook_style", "hook_accent"}
+    unknown = sorted(set(config) - allowed)
+    if unknown:
+        raise PipelineError(f"Unknown setting(s) in {path}: {', '.join(unknown)}")
+    if "hook_text" in config and config["hook_text"] is not None and not isinstance(config["hook_text"], str):
+        raise PipelineError(f"hook_text must be a string or null in {path}")
+    if "hook_duration" in config:
+        value = config["hook_duration"]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not 0 < value <= 15:
+            raise PipelineError(f"hook_duration must be a number from 0 to 15 seconds in {path}")
+    if "hook_style" in config and config["hook_style"] not in {"pill", "outline"}:
+        raise PipelineError(f"hook_style must be 'pill' or 'outline' in {path}")
+    if "hook_accent" in config and config["hook_accent"] is not None and not isinstance(config["hook_accent"], str):
+        raise PipelineError(f"hook_accent must be a string or null in {path}")
+    return config, path
+
+
 def collect_input_clips(source: Path) -> list[Path]:
     """Return one video file or the sorted video files directly inside a folder."""
     if source.is_file():
@@ -198,6 +229,7 @@ def process_clip(clip: Path, output_dir: Path, report: Path | None, args, dry_ru
             print(f"WARNING: ignoring unreadable checkpoint manifest: {state_path}")
     steps = []
     current = clip
+    clip_config, clip_config_path = load_clip_config(getattr(args, "clip_config_dir", None), stem)
 
     vertical = output_dir / f"{stem}_vertical.mp4"
     cmd = [sys.executable, str(ROOT / "auto_reframe.py"), str(current), "--out", str(vertical),
@@ -208,14 +240,26 @@ def process_clip(clip: Path, output_dir: Path, report: Path | None, args, dry_ru
     steps.append({"stage": "reframe", "output": str(vertical)})
     current = vertical
 
-    if report is not None or args.hook_text:
+    config_has_hook = "hook_text" in clip_config
+    hook_text = clip_config.get("hook_text") if config_has_hook else args.hook_text
+    use_report_hook = report is not None and not config_has_hook and not hook_text
+    if use_report_hook or hook_text:
         hook_out = output_dir / f"{stem}_hook.mp4"
         cmd = [sys.executable, str(ROOT / "hook_title.py"), str(current), "--out", str(hook_out)]
-        cmd += ["--report", str(report)] if report is not None else ["--text", args.hook_text]
-        cmd += ["--dur", str(args.hook_duration)]
-        run_stage("hook_title", cmd, hook_out, [current] + ([report] if report else []),
+        cmd += ["--report", str(report)] if use_report_hook else ["--text", hook_text]
+        hook_duration = clip_config.get("hook_duration", args.hook_duration)
+        hook_style = clip_config.get("hook_style", "pill")
+        hook_accent = clip_config.get("hook_accent")
+        cmd += ["--dur", str(hook_duration), "--style", hook_style]
+        if hook_accent:
+            cmd += ["--accent", hook_accent]
+        hook_inputs = [current] + ([report] if use_report_hook else [])
+        if clip_config_path is not None:
+            hook_inputs.append(clip_config_path)
+        run_stage("hook_title", cmd, hook_out, hook_inputs,
                   state, state_path, args.resume, dry_run)
-        steps.append({"stage": "hook_title", "output": str(hook_out)})
+        steps.append({"stage": "hook_title", "output": str(hook_out),
+                      "text": hook_text if not use_report_hook else "from discovery report"})
         current = hook_out
 
     words_file = args.captions_dir / f"{stem}.json" if args.captions_dir else None
@@ -385,8 +429,10 @@ def main() -> int:
     ap.add_argument("--size", default="1080x1920")
     ap.add_argument("--layout", choices=["follow", "split"], default="follow")
     ap.add_argument("--split", type=float, default=0.4)
-    ap.add_argument("--hook-text")
+    ap.add_argument("--hook-text", help="fallback hook applied when a clip has no hook_text in its clip config")
     ap.add_argument("--hook-duration", type=float, default=3.0)
+    ap.add_argument("--clip-config-dir", type=Path, default=ROOT / "edit_data" / "clips",
+                    help="optional folder of per-clip JSON settings, matched by video filename stem")
     ap.add_argument("--captions-dir", type=Path, help="folder for manual or generated word-timing JSON")
     ap.add_argument("--transcribe", action="store_true", help="generate missing caption JSON locally with faster-whisper")
     ap.add_argument("--transcription-model", default="base")
@@ -419,6 +465,10 @@ def main() -> int:
         ap.error("--discover requires one source video file, not a folder of already-extracted clips")
     if args.transcribe and not args.captions_dir:
         ap.error("--transcribe requires --captions-dir")
+    if args.clip_config_dir.exists() and not args.clip_config_dir.is_dir():
+        ap.error(f"--clip-config-dir must be a folder: {args.clip_config_dir}")
+    if not math.isfinite(args.hook_duration) or not 0 < args.hook_duration <= 15:
+        ap.error("--hook-duration must be greater than 0 and no more than 15 seconds")
     if args.hook_text and args.discover:
         ap.error("--hook-text is for a single clip; discovery titles come from the clip_finder report")
     if args.approved_edit_plan:
