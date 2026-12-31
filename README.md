@@ -32,6 +32,10 @@ Windows is the primary documented environment. The setup scripts target Python 3
 
 ## Quick start
 
+For a guided Windows run, double-click `run_shorts_batch.bat` in File Explorer. It creates/uses the project virtual environment, installs the local editing and transcription dependencies, checks FFmpeg/FFprobe, opens a folder picker for your clips, and starts the local batch pipeline. It does not require Gemini or pasted terminal commands.
+
+For manual setup, continue below:
+
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
@@ -95,6 +99,20 @@ python pipeline.py "RAW/selected_clips" --out "Done/pipeline" --hook-text "Is Th
 
 The folder mode runs each clip independently, reuses valid completed stages with `--resume`, reuses one loaded faster-whisper model across the batch, continues after an individual clip fails, and records any failures in `pipeline_manifest.json`. It does not invoke Gemini. Add `--scan-audio-levels` to measure integrated LUFS and true peak independently of the slower black-frame/silence scan. Do not add `--discover` or `--editorial-intelligence` when you want a fully local run.
 
+### Per-clip hooks and settings
+
+Create one JSON file in `edit_data/clips/` for each source clip, using the exact video filename stem. For example, `clip_01.mp4` uses `edit_data/clips/clip_01.json`. Settings in that file override the shared `--hook-text` fallback for that clip:
+
+```json
+{
+  "hook_text": "THAT REACTION WAS INSANE",
+  "hook_duration": 2.5,
+  "hook_style": "outline",
+  "hook_accent": "INSANE"
+}
+```
+Allowed fields are `hook_text` (string or null; null disables the inherited hook for that clip), `hook_duration` (greater than 0 and up to 15 seconds), `hook_style` (`pill` or `outline`), and `hook_accent` (optional word to highlight, or `auto`). Caption JSON and effects cue JSON continue to be matched by filename stem in their respective folders. See `examples/clip_config.example.json`.
+
 The default is the `base` Whisper model on CPU with English decoding. The first transcription run downloads the selected model, so it needs an internet connection and may take longer than later runs. Use `--transcription-model small` for a potentially more accurate but slower model, or `--transcription-language auto` for language detection. CUDA can be selected with `--transcription-device cuda` when the local faster-whisper/CUDA environment is configured. Existing valid caption JSON is preserved; with `--transcribe`, missing or malformed caption JSON is regenerated. Review and correct the transcript before publishing because speech recognition can mishear names, slang, overlapping speakers and game audio.
 
 **If installation or import fails:** first confirm that the virtual environment is active and that `python` points inside `.venv`:
@@ -133,7 +151,7 @@ To discover moments from a long source with Gemini first (requires `GEMINI_API_K
 py -3.12 pipeline.py "RAW/stream.mp4" --discover --finder-args --top 3 --min-score 8
 ```
 
-Optional per-clip data is matched by filename stem. For a clip named `clip_01_funny_8_00h00m20s.mp4`, put its word-timing JSON at `edit_data/captions/clip_01_funny_8_00h00m20s.json` and its effects cue JSON at `edit_data/effects/clip_01_funny_8_00h00m20s.json`. See `examples/captions.example.json` and `examples/effects.example.json` for the expected formats. Without `--transcribe`, the pipeline never fabricates a transcript and absent optional files cause those stages to be skipped. With `--transcribe`, missing caption JSON is generated locally before the caption render stage.
+Optional per-clip data is matched by filename stem. For a clip named `clip_01_funny_8_00h00m20s.mp4`, put its word-timing JSON at `edit_data/captions/clip_01_funny_8_00h00m20s.json`, its effects cue JSON at `edit_data/effects/clip_01_funny_8_00h00m20s.json`, and its hook settings at `edit_data/clips/clip_01_funny_8_00h00m20s.json`. See `examples/captions.example.json`, `examples/effects.example.json`, and `examples/clip_config.example.json` for the expected formats. Without `--transcribe`, the pipeline never fabricates a transcript and absent optional files cause those stages to be skipped. With `--transcribe`, missing caption JSON is generated locally before the caption render stage.
 
 `--dry-run` prints the command plan without executing the editing tools. With `--discover`, it can only show the discovery command because the downstream clip list does not exist until discovery runs. Outputs, a `pipeline_manifest.json`, a visual QA JSON report, and a sampled-frame contact sheet are written under `Done/pipeline` by default. Each clip also gets a `stage_manifest.json` checkpoint. Add `--resume` to reuse a completed stage only when its command, input file signatures, and output file signature still match; changed inputs, changed settings, missing outputs, or edited outputs trigger a rerun. Failed stages are recorded so you can diagnose where the run stopped. Inspect every final export manually before publishing.
 
