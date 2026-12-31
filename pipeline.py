@@ -53,7 +53,7 @@ def run_step(label: str, command: list[str], dry_run: bool = False) -> None:
 
 def run_stage(label: str, command: list[str], output: Path, inputs: list[Path],
               state: dict, state_path: Path, resume: bool, dry_run: bool = False,
-              extra_outputs: list[Path] | None = None) -> bool:
+              extra_outputs: list[Path] | None = None, execute=None) -> bool:
     """Run one stage, or reuse its output only when command and input signatures still match."""
     fingerprint = stage_fingerprint(command, inputs)
     stages = state.setdefault("stages", {})
@@ -80,9 +80,12 @@ def run_stage(label: str, command: list[str], output: Path, inputs: list[Path],
                      "started_utc": datetime.now(timezone.utc).isoformat()}
     atomic_json(state_path, state)
     try:
-        result = subprocess.run(command, cwd=ROOT)
-        if result.returncode:
-            raise PipelineError(f"{label} failed with exit code {result.returncode}")
+        if execute is None:
+            result = subprocess.run(command, cwd=ROOT)
+            if result.returncode:
+                raise PipelineError(f"{label} failed with exit code {result.returncode}")
+        else:
+            execute()
         if not output.is_file() or output.stat().st_size <= 0:
             raise PipelineError(f"{label} reported success but did not create a non-empty output: {output}")
         missing_extra = [str(path) for path in extra_outputs if not path.is_file() or path.stat().st_size <= 0]
@@ -225,7 +228,25 @@ def process_clip(clip: Path, output_dir: Path, report: Path | None, args, dry_ru
         cmd = [sys.executable, str(ROOT / "transcribe.py"), str(clip), "--out", str(words_file),
                "--model", args.transcription_model, "--language", args.transcription_language,
                "--device", args.transcription_device, "--compute-type", args.transcription_compute_type]
-        run_stage("transcribe", cmd, words_file, [clip], state, state_path, args.resume, dry_run)
+
+        def transcribe_locally():
+            # The pipeline shares this model object across clips in the same batch.
+            from transcribe import load_whisper_model, transcribe_file
+
+            model = getattr(args, "_whisper_model_instance", None)
+            if model is None:
+                model = load_whisper_model(args.transcription_model, args.transcription_device,
+                                           args.transcription_compute_type)
+                args._whisper_model_instance = model
+            report = transcribe_file(
+                clip, words_file, args.transcription_model, args.transcription_language,
+                args.transcription_device, args.transcription_compute_type,
+                whisper_model=model,
+            )
+            print(f"Transcribed {report['word_count']} words ({report['language']}) -> {words_file}")
+
+        run_stage("transcribe", cmd, words_file, [clip], state, state_path, args.resume,
+                  dry_run, execute=transcribe_locally)
     if (words_file and words_file.is_file() and not transcript_is_usable(words_file)
             and not args.transcribe):
         raise PipelineError(
