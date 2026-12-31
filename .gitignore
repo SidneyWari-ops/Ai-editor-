@@ -29,3 +29,9 @@ models/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local per-clip editor inputs (examples remain tracked)
+edit_data/captions/*.json
+edit_data/effects/*.json
+edit_data/clips/*.json
+!edit_data/clips/*.example.json
