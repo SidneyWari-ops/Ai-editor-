@@ -81,11 +81,19 @@ Verify that the package is installed in the Python environment you will use:
 python -c "import faster_whisper; print('faster-whisper is installed')"
 ```
 
-Then generate word-timed captions for a clip and burn them into the edit:
+Then generate word-timed captions locally and burn them into an edit. For one clip:
 
 ```powershell
 python pipeline.py "RAW/clip.mp4" --captions-dir edit_data/captions --transcribe
 ```
+
+To batch-process every supported video directly inside a folder (sorted by filename):
+
+```powershell
+python pipeline.py "RAW/selected_clips" --out "Done/pipeline" --hook-text "Is This the Longest Reaction Chain Ever?" --captions-dir edit_data/captions --transcribe --resume
+```
+
+The folder mode runs each clip independently, reuses valid completed stages with `--resume`, continues after an individual clip fails, and records any failures in `pipeline_manifest.json`. It does not invoke Gemini. Do not add `--discover` or `--editorial-intelligence` when you want a fully local run.
 
 The default is the `base` Whisper model on CPU with English decoding. The first transcription run downloads the selected model, so it needs an internet connection and may take longer than later runs. Use `--transcription-model small` for a potentially more accurate but slower model, or `--transcription-language auto` for language detection. CUDA can be selected with `--transcription-device cuda` when the local faster-whisper/CUDA environment is configured. Existing caption JSON is preserved; transcription only creates a missing file. Review and correct the transcript before publishing because speech recognition can mishear names, slang, overlapping speakers and game audio.
 
@@ -108,7 +116,7 @@ Do not hard-code credentials or commit real API keys.
 
 ## One-command pipeline
 
-For a selected clip, the pipeline reframes it, optionally adds a hook title, burns in any matching word-timed captions and effect cues, then runs technical QA plus deterministic editorial timing QA:
+For a selected clip or a folder of already-extracted clips, the pipeline reframes each video, optionally adds a hook title, burns in matching word-timed captions and effect cues, then runs technical QA plus deterministic editorial timing QA:
 
 ```powershell
 py -3.12 pipeline.py "RAW/clip.mp4" --hook-text "HE THOUGHT HE WON"

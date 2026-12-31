@@ -163,5 +163,59 @@ class PipelineTests(unittest.TestCase):
                     pipeline.main()
 
 
+
+    def test_collect_input_clips_sorts_supported_files_and_ignores_other_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "clip_b.MOV").write_bytes(b"b")
+            (root / "clip_a.mp4").write_bytes(b"a")
+            (root / "notes.txt").write_text("not a video", encoding="utf-8")
+            clips = pipeline.collect_input_clips(root)
+        self.assertEqual([clip.name for clip in clips], ["clip_a.mp4", "clip_b.MOV"])
+
+    def test_batch_continues_after_one_clip_fails_and_records_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source_dir = root / "clips"
+            source_dir.mkdir()
+            (source_dir / "clip_01.mp4").write_bytes(b"one")
+            (source_dir / "clip_02.mp4").write_bytes(b"two")
+            out = root / "out"
+
+            def fake_process(clip, output_dir, report, args, dry_run):
+                if clip.name == "clip_01.mp4":
+                    raise pipeline.PipelineError("synthetic clip failure")
+                return {"source": str(clip), "final": str(output_dir / "final.mp4"), "steps": []}
+
+            with patch.object(pipeline, "require_tools"):
+                with patch.object(pipeline, "process_clip", side_effect=fake_process) as process:
+                    with patch("sys.argv", ["pipeline.py", str(source_dir), "--out", str(out)]):
+                        exit_code = pipeline.main()
+
+            self.assertEqual(exit_code, 1)
+            self.assertEqual(process.call_count, 2)
+            manifest = json.loads((out / "pipeline_manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(manifest["results"]), 1)
+            self.assertEqual(len(manifest["failures"]), 1)
+            self.assertIn("synthetic clip failure", manifest["failures"][0]["error"])
+
+    def test_editorial_intelligence_is_only_required_when_enabled(self):
+        original_root = pipeline.ROOT
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                required = ("auto_reframe.py", "hook_title.py", "premium_captions.py",
+                            "meme_fx.py", "media_qa.py", "editorial_qa.py", "visual_qa.py")
+                for name in required:
+                    (root / name).write_text("# fixture", encoding="utf-8")
+                pipeline.ROOT = root
+                pipeline.require_tools(check_ffmpeg=False)
+                with self.assertRaisesRegex(pipeline.PipelineError, "editorial_intelligence.py"):
+                    pipeline.require_tools(check_ffmpeg=False, editorial_intelligence=True)
+                (root / "editorial_intelligence.py").write_text("# fixture", encoding="utf-8")
+                pipeline.require_tools(check_ffmpeg=False, editorial_intelligence=True)
+        finally:
+            pipeline.ROOT = original_root
+
 if __name__ == "__main__":
     unittest.main()

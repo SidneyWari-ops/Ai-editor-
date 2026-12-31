@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+VIDEO_SUFFIXES = {".mp4", ".mov", ".mkv", ".m4v", ".avi", ".webm"}
 
 
 class PipelineError(RuntimeError):
@@ -100,14 +101,19 @@ def run_stage(label: str, command: list[str], output: Path, inputs: list[Path],
         raise
 
 
-def require_tools(discover: bool = False, check_ffmpeg: bool = True, transcribe: bool = False, approved_edits: bool = False, smart_edit_analysis: bool = False) -> None:
+def require_tools(discover: bool = False, check_ffmpeg: bool = True, transcribe: bool = False,
+                  approved_edits: bool = False, smart_edit_analysis: bool = False,
+                  editorial_intelligence: bool = False) -> None:
     if check_ffmpeg:
         missing = [name for name in ("ffmpeg", "ffprobe") if shutil.which(name) is None]
         if missing:
             raise PipelineError("Missing required executable(s) on PATH: " + ", ".join(missing))
-    required = ["auto_reframe.py", "hook_title.py", "premium_captions.py", "meme_fx.py", "media_qa.py", "editorial_qa.py", "visual_qa.py", "editorial_intelligence.py"]
+    required = ["auto_reframe.py", "hook_title.py", "premium_captions.py", "meme_fx.py",
+                "media_qa.py", "editorial_qa.py", "visual_qa.py"]
     if discover:
         required.append("clip_finder.py")
+    if editorial_intelligence:
+        required.append("editorial_intelligence.py")
     if transcribe:
         required.append("transcribe.py")
     if smart_edit_analysis:
@@ -117,6 +123,22 @@ def require_tools(discover: bool = False, check_ffmpeg: bool = True, transcribe:
     absent = [name for name in required if not (ROOT / name).is_file()]
     if absent:
         raise PipelineError("Missing pipeline script(s): " + ", ".join(absent))
+
+
+def collect_input_clips(source: Path) -> list[Path]:
+    """Return one video file or the sorted video files directly inside a folder."""
+    if source.is_file():
+        return [source]
+    if not source.is_dir():
+        raise PipelineError(f"Input does not exist or is not a file/folder: {source}")
+    clips = sorted(
+        (path for path in source.iterdir()
+         if path.is_file() and path.suffix.lower() in VIDEO_SUFFIXES),
+        key=lambda path: path.name.casefold(),
+    )
+    if not clips:
+        raise PipelineError(f"No supported video files found in input folder: {source}")
+    return clips
 
 
 def discover_clips(source: Path, work: Path, finder_args: list[str], dry_run: bool) -> tuple[list[Path], Path]:
@@ -303,7 +325,7 @@ def probe_duration(path: Path) -> float:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("video", type=Path)
+    ap.add_argument("video", type=Path, help="video file, or folder containing clips to batch-process")
     ap.add_argument("--discover", action="store_true", help="run clip_finder first (requires GEMINI_API_KEY)")
     ap.add_argument("--finder-args", nargs=argparse.REMAINDER, default=[])
     ap.add_argument("--out", type=Path, default=ROOT / "Done" / "pipeline")
@@ -336,8 +358,10 @@ def main() -> int:
     args = ap.parse_args()
 
     source = args.video.resolve()
-    if not source.is_file():
-        ap.error(f"input video not found: {source}")
+    if not source.exists() or not (source.is_file() or source.is_dir()):
+        ap.error(f"input video or folder not found: {source}")
+    if args.discover and not source.is_file():
+        ap.error("--discover requires one source video file, not a folder of already-extracted clips")
     if args.transcribe and not args.captions_dir:
         ap.error("--transcribe requires --captions-dir")
     if args.hook_text and args.discover:
@@ -355,7 +379,8 @@ def main() -> int:
     try:
         require_tools(args.discover, check_ffmpeg=not args.dry_run, transcribe=args.transcribe,
                       approved_edits=bool(args.approved_edit_plan),
-                      smart_edit_analysis=args.smart_edit_analysis)
+                      smart_edit_analysis=args.smart_edit_analysis,
+                      editorial_intelligence=args.editorial_intelligence)
         work = args.out.resolve()
         work.mkdir(parents=True, exist_ok=True)
         report = None
@@ -365,19 +390,27 @@ def main() -> int:
                 clips = []
                 print("Dry run: downstream clip list will be populated from the discovery report.")
         else:
-            clips = [source]
+            clips = collect_input_clips(source)
         results = []
-        for clip in clips:
-            results.append(process_clip(clip, work / clip.stem, report, args, args.dry_run))
+        failures = []
+        for index, clip in enumerate(clips, 1):
+            print(f"\n--- Processing clip {index}/{len(clips)}: {clip.name} ---")
+            try:
+                results.append(process_clip(clip, work / clip.stem, report, args, args.dry_run))
+            except (PipelineError, OSError, ValueError, subprocess.CalledProcessError) as exc:
+                failures.append({"source": str(clip), "error": str(exc)})
+                print(f"CLIP FAILED (continuing batch): {clip.name}: {exc}", file=sys.stderr)
         manifest = {"created_utc": datetime.now(timezone.utc).isoformat(),
                     "source": str(source), "discovery": args.discover,
                     "dry_run": args.dry_run, "resume": args.resume, "results": results,
+                    "failures": failures,
                     "note": "Review the rendered video visually and listen to the full audio before publishing."}
         manifest_path = work / "pipeline_manifest.json"
         if not args.dry_run:
             atomic_json(manifest_path, manifest)
         print(f"\nPipeline {'plan' if args.dry_run else 'manifest'}: {manifest_path}")
-        return 0
+        print(f"Completed {len(results)}/{len(clips)} clip(s); failed: {len(failures)}.")
+        return 1 if failures else 0
     except (PipelineError, OSError, ValueError, subprocess.CalledProcessError) as exc:
         print(f"PIPELINE FAILED: {exc}", file=sys.stderr)
         return 1
