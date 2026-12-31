@@ -12,7 +12,7 @@ class MediaQaTests(unittest.TestCase):
         values = dict(
             min_width=1080, min_height=1920, min_duration=5, max_duration=180,
             allow_nonvertical=False, allow_no_audio=False, scan_events=False, scan_audio_levels=False,
-            black_min=0.5, silence_min=1.0,
+            black_min=0.5, silence_min=1.0, max_true_peak=-1.0,
         )
         values.update(overrides)
         return SimpleNamespace(**values)
@@ -84,6 +84,46 @@ class MediaQaTests(unittest.TestCase):
         self.assertEqual(report["true_peak_dbtp"], -0.8)
         self.assertEqual(report["loudness_range_lu"], 4.1)
 
+
+
+    def test_true_peak_above_ceiling_is_warning_not_hard_failure(self):
+        metadata = {
+            "streams": [
+                {"codec_type": "video", "codec_name": "h264", "width": 1080, "height": 1920,
+                 "avg_frame_rate": "30/1"},
+                {"codec_type": "audio", "codec_name": "aac"},
+            ],
+            "format": {"duration": "24.5", "size": "12000000"},
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sample.mp4"
+            path.write_bytes(b"fake")
+            with patch.object(media_qa, "probe", return_value=metadata), \\
+                 patch.object(media_qa, "scan_loudness", return_value={
+                     "integrated_lufs": -14.2, "true_peak_dbtp": -0.8,
+                     "loudness_range_lu": 4.0, "measurement_threshold_lufs": -24.0
+                 }):
+                report = media_qa.inspect(path, self.args(scan_audio_levels=True, max_true_peak=-1.0))
+        self.assertTrue(report["passed"])
+        self.assertTrue(any("true_peak_headroom" in warning for warning in report["warnings"]))
+        self.assertEqual(report["audio_levels"]["true_peak_dbtp"], -0.8)
+
+    def test_audio_scan_handles_non_finite_measurements(self):
+        result = SimpleNamespace(
+            returncode=0,
+            stderr='''[Parsed_loudnorm_0]
+{
+                "input_i" : "-inf",
+                "input_tp" : "inf",
+                "input_lra" : "inf",
+                "input_thresh" : "-inf"
+            }'''
+        )
+        with patch.object(media_qa.subprocess, "run", return_value=result):
+            report = media_qa.scan_loudness(Path("sample.mp4"))
+        self.assertIsNone(report["integrated_lufs"])
+        self.assertIsNone(report["true_peak_dbtp"])
+        self.assertIsNone(report["loudness_range_lu"])
 
 if __name__ == "__main__":
     unittest.main()
