@@ -217,5 +217,16 @@ class PipelineTests(unittest.TestCase):
         finally:
             pipeline.ROOT = original_root
 
+
+    def test_transcript_is_usable_rejects_empty_and_malformed_data(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "words.json"
+            path.write_text("[]", encoding="utf-8")
+            self.assertFalse(pipeline.transcript_is_usable(path))
+            path.write_text("{bad json", encoding="utf-8")
+            self.assertFalse(pipeline.transcript_is_usable(path))
+            path.write_text(json.dumps([{"w": "hello", "s": 1.0, "e": 1.2}]), encoding="utf-8")
+            self.assertTrue(pipeline.transcript_is_usable(path))
+
 if __name__ == "__main__":
     unittest.main()
