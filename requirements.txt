@@ -1,7 +1,5 @@
 # Python packages used by the standalone tools
 # Install with: py -3.12 -m pip install -r requirements.txt
-google-genai
-pydantic
 numpy
 # OpenCV 5.x removed cv2.CascadeClassifier and bundled Haar XML files used by
 # visual_qa.py, smart_edit_assist.py, and auto_reframe.py.
