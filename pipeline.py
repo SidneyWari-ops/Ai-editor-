@@ -226,7 +226,8 @@ def process_clip(clip: Path, output_dir: Path, report: Path | None, args, dry_ru
                "--model", args.transcription_model, "--language", args.transcription_language,
                "--device", args.transcription_device, "--compute-type", args.transcription_compute_type]
         run_stage("transcribe", cmd, words_file, [clip], state, state_path, args.resume, dry_run)
-    if words_file and words_file.is_file() and not transcript_is_usable(words_file):
+    if (words_file and words_file.is_file() and not transcript_is_usable(words_file)
+            and not args.transcribe):
         raise PipelineError(
             f"Caption JSON has no valid word cues: {words_file}. "
             "Fix the file or rerun with --transcribe to regenerate it."
