@@ -98,12 +98,12 @@ class MediaQaTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "sample.mp4"
             path.write_bytes(b"fake")
-            with patch.object(media_qa, "probe", return_value=metadata), \\
-                 patch.object(media_qa, "scan_loudness", return_value={
-                     "integrated_lufs": -14.2, "true_peak_dbtp": -0.8,
-                     "loudness_range_lu": 4.0, "measurement_threshold_lufs": -24.0
-                 }):
-                report = media_qa.inspect(path, self.args(scan_audio_levels=True, max_true_peak=-1.0))
+            with patch.object(media_qa, "probe", return_value=metadata):
+                with patch.object(media_qa, "scan_loudness", return_value={
+                    "integrated_lufs": -14.2, "true_peak_dbtp": -0.8,
+                    "loudness_range_lu": 4.0, "measurement_threshold_lufs": -24.0
+                }):
+                    report = media_qa.inspect(path, self.args(scan_audio_levels=True, max_true_peak=-1.0))
         self.assertTrue(report["passed"])
         self.assertTrue(any("true_peak_headroom" in warning for warning in report["warnings"]))
         self.assertEqual(report["audio_levels"]["true_peak_dbtp"], -0.8)
