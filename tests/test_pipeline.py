@@ -121,7 +121,7 @@ class PipelineTests(unittest.TestCase):
                 transcription_model="base", transcription_language="en",
                 transcription_device="cpu", transcription_compute_type="int8",
                 effects_dir=None, smart_edit_analysis=False, smart_edit_sample_fps=1.5,
-                scan_events=False, allow_no_audio=False, visual_samples=4,
+                scan_events=False, scan_audio_levels=False, allow_no_audio=False, visual_samples=4,
                 visual_scan_fps=1.0, editorial_intelligence=False,
                 editorial_model="gemini-2.5-flash", approved_edit_plan=plan,
             )
