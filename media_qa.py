@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import subprocess
 import sys
@@ -91,7 +92,7 @@ def scan_loudness(path: Path) -> dict:
         value = data.get(key)
         try:
             parsed = float(value)
-            return parsed if parsed > -99 else None
+            return parsed if math.isfinite(parsed) and parsed > -99 else None
         except (TypeError, ValueError):
             return None
     return {
@@ -145,8 +146,20 @@ def inspect(path: Path, args) -> dict:
     size = int(metadata.get("format", {}).get("size", 0) or 0)
     check("file_size", size > 0, f"{size:,} bytes")
     audio_levels = None
-    if args.scan_audio_levels and audio:
-        audio_levels = scan_loudness(path)
+    if args.scan_audio_levels:
+        if audio:
+            audio_levels = scan_loudness(path)
+            true_peak = audio_levels.get("true_peak_dbtp")
+            if true_peak is None:
+                check("true_peak_measurement", False,
+                      "FFmpeg did not produce a finite true-peak measurement", "warning")
+            else:
+                check("true_peak_headroom", true_peak <= args.max_true_peak,
+                      f"{true_peak:.1f} dBTP; preferred ceiling {args.max_true_peak:.1f} dBTP",
+                      "warning")
+        else:
+            check("audio_level_measurement", False,
+                  "No audio stream; loudness and true-peak scan skipped", "warning")
     blacks, silences = scan_events(path, args.black_min, args.silence_min) if args.scan_events else ([], [])
     if args.scan_events:
         long_blacks = [x for x in blacks if x["duration"] >= args.black_min]
@@ -175,6 +188,8 @@ def main() -> int:
     ap.add_argument("--allow-no-audio", action="store_true")
     ap.add_argument("--scan-events", action="store_true", help="scan for long black frames and silence (slower)")
     ap.add_argument("--scan-audio-levels", action="store_true", help="measure integrated LUFS and true peak (slower)")
+    ap.add_argument("--max-true-peak", type=float, default=-1.0,
+                    help="warn when measured true peak exceeds this dBTP ceiling (default: -1.0)")
     ap.add_argument("--black-min", type=float, default=0.5)
     ap.add_argument("--silence-min", type=float, default=1.0)
     ap.add_argument("--json", type=Path, help="also write the complete report to this path")
