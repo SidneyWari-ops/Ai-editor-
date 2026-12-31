@@ -24,11 +24,9 @@ def build_word_cues(segments, language: str = "en") -> list[dict]:
     return cues
 
 
-def transcribe_file(video: Path, output: Path, model_size: str = "base",
-                    language: str = "en", device: str = "cpu",
-                    compute_type: str = "int8", vad_filter: bool = True) -> dict:
-    if not video.is_file():
-        raise FileNotFoundError(f"Input video not found: {video}")
+def load_whisper_model(model_size: str = "base", device: str = "cpu",
+                       compute_type: str = "int8"):
+    """Load one faster-whisper model so callers can reuse it across several clips."""
     try:
         from faster_whisper import WhisperModel
     except ImportError as exc:
@@ -36,8 +34,16 @@ def transcribe_file(video: Path, output: Path, model_size: str = "base",
             "Local transcription requires faster-whisper. Install it with: "
             "py -3.12 -m pip install -r requirements-transcription.txt"
         ) from exc
+    return WhisperModel(model_size, device=device, compute_type=compute_type)
 
-    model = WhisperModel(model_size, device=device, compute_type=compute_type)
+
+def transcribe_file(video: Path, output: Path, model_size: str = "base",
+                    language: str = "en", device: str = "cpu",
+                    compute_type: str = "int8", vad_filter: bool = True,
+                    whisper_model=None) -> dict:
+    if not video.is_file():
+        raise FileNotFoundError(f"Input video not found: {video}")
+    model = whisper_model or load_whisper_model(model_size, device, compute_type)
     segments, info = model.transcribe(
         str(video),
         language=None if language.lower() == "auto" else language,

@@ -53,7 +53,7 @@ def run_step(label: str, command: list[str], dry_run: bool = False) -> None:
 
 def run_stage(label: str, command: list[str], output: Path, inputs: list[Path],
               state: dict, state_path: Path, resume: bool, dry_run: bool = False,
-              extra_outputs: list[Path] | None = None) -> bool:
+              extra_outputs: list[Path] | None = None, execute=None) -> bool:
     """Run one stage, or reuse its output only when command and input signatures still match."""
     fingerprint = stage_fingerprint(command, inputs)
     stages = state.setdefault("stages", {})
@@ -80,9 +80,12 @@ def run_stage(label: str, command: list[str], output: Path, inputs: list[Path],
                      "started_utc": datetime.now(timezone.utc).isoformat()}
     atomic_json(state_path, state)
     try:
-        result = subprocess.run(command, cwd=ROOT)
-        if result.returncode:
-            raise PipelineError(f"{label} failed with exit code {result.returncode}")
+        if execute is None:
+            result = subprocess.run(command, cwd=ROOT)
+            if result.returncode:
+                raise PipelineError(f"{label} failed with exit code {result.returncode}")
+        else:
+            execute()
         if not output.is_file() or output.stat().st_size <= 0:
             raise PipelineError(f"{label} reported success but did not create a non-empty output: {output}")
         missing_extra = [str(path) for path in extra_outputs if not path.is_file() or path.stat().st_size <= 0]
@@ -123,6 +126,26 @@ def require_tools(discover: bool = False, check_ffmpeg: bool = True, transcribe:
     absent = [name for name in required if not (ROOT / name).is_file()]
     if absent:
         raise PipelineError("Missing pipeline script(s): " + ", ".join(absent))
+
+
+def transcript_is_usable(path: Path) -> bool:
+    """Return True only for a non-empty list with at least one valid timed word cue."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        return False
+    if not isinstance(data, list):
+        return False
+    for cue in data:
+        if not isinstance(cue, dict) or not str(cue.get("w", "")).strip():
+            continue
+        try:
+            start, end = float(cue["s"]), float(cue["e"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if start >= 0 and end > start:
+            return True
+    return False
 
 
 def collect_input_clips(source: Path) -> list[Path]:
@@ -196,13 +219,41 @@ def process_clip(clip: Path, output_dir: Path, report: Path | None, args, dry_ru
         current = hook_out
 
     words_file = args.captions_dir / f"{stem}.json" if args.captions_dir else None
-    if args.transcribe and words_file and not words_file.is_file():
+    if args.transcribe and words_file and not transcript_is_usable(words_file):
         words_file.parent.mkdir(parents=True, exist_ok=True)
+        if words_file.exists():
+            print(f"WARNING: replacing invalid or empty transcript JSON: {words_file}")
+            if not dry_run:
+                words_file.unlink()
         cmd = [sys.executable, str(ROOT / "transcribe.py"), str(clip), "--out", str(words_file),
                "--model", args.transcription_model, "--language", args.transcription_language,
                "--device", args.transcription_device, "--compute-type", args.transcription_compute_type]
-        run_stage("transcribe", cmd, words_file, [clip], state, state_path, args.resume, dry_run)
-    words_available = bool(words_file and (words_file.is_file() or (dry_run and args.transcribe)))
+
+        def transcribe_locally():
+            # The pipeline shares this model object across clips in the same batch.
+            from transcribe import load_whisper_model, transcribe_file
+
+            model = getattr(args, "_whisper_model_instance", None)
+            if model is None:
+                model = load_whisper_model(args.transcription_model, args.transcription_device,
+                                           args.transcription_compute_type)
+                args._whisper_model_instance = model
+            report = transcribe_file(
+                clip, words_file, args.transcription_model, args.transcription_language,
+                args.transcription_device, args.transcription_compute_type,
+                whisper_model=model,
+            )
+            print(f"Transcribed {report['word_count']} words ({report['language']}) -> {words_file}")
+
+        run_stage("transcribe", cmd, words_file, [clip], state, state_path, args.resume,
+                  dry_run, execute=transcribe_locally)
+    if (words_file and words_file.is_file() and not transcript_is_usable(words_file)
+            and not args.transcribe):
+        raise PipelineError(
+            f"Caption JSON has no valid word cues: {words_file}. "
+            "Fix the file or rerun with --transcribe to regenerate it."
+        )
+    words_available = bool(words_file and (transcript_is_usable(words_file) or (dry_run and args.transcribe)))
     if words_available:
         caption_track = output_dir / f"{stem}_captions.mov"
         duration = probe_duration(clip) if not dry_run else None
@@ -264,7 +315,9 @@ def process_clip(clip: Path, output_dir: Path, report: Path | None, args, dry_ru
     cmd = [sys.executable, str(ROOT / "media_qa.py"), str(current), "--json", str(qa_json),
            "--min-width", str(qa_width), "--min-height", str(qa_height)]
     if args.scan_events:
-        cmd += ["--scan-events", "--scan-audio-levels"]
+        cmd.append("--scan-events")
+    if args.scan_audio_levels:
+        cmd.append("--scan-audio-levels")
     if args.allow_no_audio:
         cmd.append("--allow-no-audio")
     run_stage("technical_qa", cmd, qa_json, [current], state, state_path, args.resume, dry_run)
@@ -352,6 +405,8 @@ def main() -> int:
     ap.add_argument("--smart-edit-sample-fps", type=float, default=1.5)
     ap.add_argument("--effects-dir", type=Path)
     ap.add_argument("--scan-events", action="store_true")
+    ap.add_argument("--scan-audio-levels", action="store_true",
+                    help="measure integrated LUFS and true peak in the final media QA report (slower)")
     ap.add_argument("--allow-no-audio", action="store_true")
     ap.add_argument("--resume", action="store_true", help="reuse completed stages only when command and input signatures match")
     ap.add_argument("--dry-run", action="store_true")

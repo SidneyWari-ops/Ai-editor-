@@ -1,0 +1,4 @@
+# Optional Google Gemini integrations: clip discovery and multimodal editorial review.
+# Not needed for local reframing, local transcription, captions, effects, or QA.
+google-genai
+pydantic

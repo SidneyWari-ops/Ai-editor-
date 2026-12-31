@@ -1,3 +1,4 @@
 # Optional local speech-to-text backend used by transcribe.py
 # Install only if you want automatic word-timed caption generation.
 faster-whisper
+av==13.1.0

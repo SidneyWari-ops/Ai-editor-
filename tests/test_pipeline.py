@@ -121,7 +121,7 @@ class PipelineTests(unittest.TestCase):
                 transcription_model="base", transcription_language="en",
                 transcription_device="cpu", transcription_compute_type="int8",
                 effects_dir=None, smart_edit_analysis=False, smart_edit_sample_fps=1.5,
-                scan_events=False, allow_no_audio=False, visual_samples=4,
+                scan_events=False, scan_audio_levels=False, allow_no_audio=False, visual_samples=4,
                 visual_scan_fps=1.0, editorial_intelligence=False,
                 editorial_model="gemini-2.5-flash", approved_edit_plan=plan,
             )
@@ -216,6 +216,43 @@ class PipelineTests(unittest.TestCase):
                 pipeline.require_tools(check_ffmpeg=False, editorial_intelligence=True)
         finally:
             pipeline.ROOT = original_root
+
+
+    def test_transcript_is_usable_rejects_empty_and_malformed_data(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "words.json"
+            path.write_text("[]", encoding="utf-8")
+            self.assertFalse(pipeline.transcript_is_usable(path))
+            path.write_text("{bad json", encoding="utf-8")
+            self.assertFalse(pipeline.transcript_is_usable(path))
+            path.write_text(json.dumps([{"w": "hello", "s": 1.0, "e": 1.2}]), encoding="utf-8")
+            self.assertTrue(pipeline.transcript_is_usable(path))
+
+
+    def test_transcription_dry_run_does_not_delete_invalid_existing_json(self):
+        from types import SimpleNamespace
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "clip.mp4"
+            source.write_bytes(b"synthetic")
+            captions = root / "captions"
+            captions.mkdir()
+            words = captions / "clip.json"
+            words.write_text("{invalid", encoding="utf-8")
+            args = SimpleNamespace(
+                resume=False, size="1080x1920", layout="follow", split=0.4,
+                hook_text=None, hook_duration=3.0, captions_dir=captions, transcribe=True,
+                transcription_model="base", transcription_language="en",
+                transcription_device="cpu", transcription_compute_type="int8",
+                effects_dir=None, smart_edit_analysis=False, smart_edit_sample_fps=1.5,
+                scan_events=False, scan_audio_levels=False, allow_no_audio=False,
+                visual_samples=2, visual_scan_fps=1.0,
+                editorial_intelligence=False, editorial_model="gemini-2.5-flash",
+                approved_edit_plan=None,
+            )
+            pipeline.process_clip(source, root / "out", None, args, dry_run=True)
+            self.assertEqual(words.read_text(encoding="utf-8"), "{invalid")
 
 if __name__ == "__main__":
     unittest.main()

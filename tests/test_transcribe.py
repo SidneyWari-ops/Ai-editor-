@@ -35,5 +35,36 @@ class TranscriptionTests(unittest.TestCase):
         self.assertEqual([cue["w"] for cue in cues], ["earlier", "later"])
 
 
+
+    def test_transcribe_file_accepts_reusable_model_without_importing_backend(self):
+        import json
+        import tempfile
+        from pathlib import Path
+
+        class FakeModel:
+            def __init__(self):
+                self.calls = 0
+
+            def transcribe(self, video, **kwargs):
+                self.calls += 1
+                segments = [SimpleNamespace(words=[
+                    SimpleNamespace(word=" local", start=0.1, end=0.4),
+                    SimpleNamespace(word=" caption", start=0.5, end=0.9),
+                ])]
+                return iter(segments), SimpleNamespace(language="en")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            video = root / "clip.mp4"
+            video.write_bytes(b"synthetic")
+            model = FakeModel()
+            first = root / "first.json"
+            second = root / "second.json"
+            transcribe.transcribe_file(video, first, whisper_model=model)
+            transcribe.transcribe_file(video, second, whisper_model=model)
+            self.assertEqual(model.calls, 2)
+            self.assertEqual(json.loads(first.read_text(encoding="utf-8"))[0]["w"], "local")
+            self.assertEqual(json.loads(second.read_text(encoding="utf-8"))[1]["w"], "caption")
+
 if __name__ == "__main__":
     unittest.main()
