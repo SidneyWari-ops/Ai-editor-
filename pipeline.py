@@ -220,7 +220,8 @@ def process_clip(clip: Path, output_dir: Path, report: Path | None, args, dry_ru
         words_file.parent.mkdir(parents=True, exist_ok=True)
         if words_file.exists():
             print(f"WARNING: replacing invalid or empty transcript JSON: {words_file}")
-            words_file.unlink()
+            if not dry_run:
+                words_file.unlink()
         cmd = [sys.executable, str(ROOT / "transcribe.py"), str(clip), "--out", str(words_file),
                "--model", args.transcription_model, "--language", args.transcription_language,
                "--device", args.transcription_device, "--compute-type", args.transcription_compute_type]
