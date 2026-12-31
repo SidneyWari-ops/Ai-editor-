@@ -28,7 +28,7 @@ Markdown files document editing patterns, clip selection, UGC ad reconstruction,
 
 Most scripts, docs, and audio assets currently live at the repository root. Scripts currently live at the repository root; run them from the repository root or use absolute paths.
 
-Windows is the primary documented environment. The setup scripts reference Python 3.12. FFmpeg and FFprobe must be installed and available on `PATH`. Dependencies vary by tool; a consolidated, tested dependency manifest is still pending. The clip finder requires `GEMINI_API_KEY`. Auto-reframe requires OpenCV and NumPy; YuNet model support is optional and requires its model file. Clip-finder verdict caches are now bound to the source file metadata, rubric contents, engine/model, and window settings; stale verdicts and proxy files are invalidated automatically. `--recut` refuses a cache whose identity does not match.
+Windows is the primary documented environment. The setup scripts target Python 3.12. FFmpeg and FFprobe must be installed and available on PATH. The base requirements install local editing dependencies; Gemini and faster-whisper are separate optional extras. Gemini is only used by clip discovery and multimodal editorial review when those features are explicitly enabled. Auto-reframe requires OpenCV and NumPy; YuNet model support is optional and requires its model file. Clip-finder verdict caches are bound to source metadata, rubric contents, engine/model, and window settings; stale verdicts and proxy files are invalidated automatically.
 
 ## Quick start
 
@@ -69,7 +69,7 @@ If PowerShell blocks virtual-environment activation, you can skip activation and
 
 ### Optional automatic captions (local transcription)
 
-Install the optional speech-to-text backend into the same virtual environment:
+Install the optional speech-to-text backend into the same virtual environment. The transcription extra pins PyAV 13.1.0, matching the version used to resolve the local faster-whisper compatibility issue:
 
 ```powershell
 python -m pip install -r requirements-transcription.txt
@@ -93,7 +93,7 @@ To batch-process every supported video directly inside a folder (sorted by filen
 python pipeline.py "RAW/selected_clips" --out "Done/pipeline" --hook-text "Is This the Longest Reaction Chain Ever?" --captions-dir edit_data/captions --transcribe --resume
 ```
 
-The folder mode runs each clip independently, reuses valid completed stages with `--resume`, continues after an individual clip fails, and records any failures in `pipeline_manifest.json`. It does not invoke Gemini. Do not add `--discover` or `--editorial-intelligence` when you want a fully local run.
+The folder mode runs each clip independently, reuses valid completed stages with `--resume`, continues after an individual clip fails, and records any failures in `pipeline_manifest.json`. It does not invoke Gemini. Add `--scan-audio-levels` to measure integrated LUFS and true peak independently of the slower black-frame/silence scan. Do not add `--discover` or `--editorial-intelligence` when you want a fully local run.
 
 The default is the `base` Whisper model on CPU with English decoding. The first transcription run downloads the selected model, so it needs an internet connection and may take longer than later runs. Use `--transcription-model small` for a potentially more accurate but slower model, or `--transcription-language auto` for language detection. CUDA can be selected with `--transcription-device cuda` when the local faster-whisper/CUDA environment is configured. Existing caption JSON is preserved; transcription only creates a missing file. Review and correct the transcript before publishing because speech recognition can mishear names, slang, overlapping speakers and game audio.
 
@@ -106,13 +106,16 @@ python -m pip --version
 
 The printed Python path should end in `.venv\\Scripts\\python.exe`. If it does not, activate the environment again with `.\\.venv\\Scripts\\Activate.ps1` from the repository root (or use the direct `.venv\\Scripts\\python.exe` commands above). If pip reports a permissions error, do not use administrator mode first; install inside the virtual environment. If the package installs but the import check fails, run `python -m pip show faster-whisper` and make sure the install and import commands use the same Python executable.
 
-For Gemini, set the key for the current PowerShell session:
+### Optional Gemini integrations
+
+Install the Gemini SDK only when using model-powered clip discovery or multimodal editorial review:
 
 ```powershell
+python -m pip install -r requirements-gemini.txt
 $env:GEMINI_API_KEY = "YOUR_KEY"
 ```
 
-Do not hard-code credentials or commit real API keys.
+Do not hard-code credentials or commit real API keys. Local batch editing and faster-whisper transcription do not require a Gemini key or the Gemini SDK.
 
 ## One-command pipeline
 
@@ -150,7 +153,7 @@ To include this as an optional stage in the one-command pipeline:
 python pipeline.py "RAW/clip.mp4" --captions-dir edit_data/captions --transcribe --editorial-intelligence
 ```
 
-This requires `GEMINI_API_KEY` and the `google-genai` dependency. The model may miss details or misinterpret fast action, sarcasm, overlapping speakers and visual context; verify recommendations against the source before applying them. Use `--editorial-model` to select a supported Gemini model.
+This requires `GEMINI_API_KEY` and the optional `requirements-gemini.txt` extra. The model may miss details or misinterpret fast action, sarcasm, overlapping speakers and visual context; verify recommendations against the source before applying them. Use `--editorial-model` to select a supported Gemini model.
 
 ### Smart edit analysis (optional)
 
