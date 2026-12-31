@@ -254,5 +254,69 @@ class PipelineTests(unittest.TestCase):
             pipeline.process_clip(source, root / "out", None, args, dry_run=True)
             self.assertEqual(words.read_text(encoding="utf-8"), "{invalid")
 
+
+    def test_load_clip_config_reads_per_clip_hook_options(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            config_path = root / "clip_01.json"
+            config_path.write_text(json.dumps({
+                "hook_text": "THAT REACTION WAS INSANE",
+                "hook_duration": 2.4,
+                "hook_style": "outline",
+                "hook_accent": "INSANE"
+            }), encoding="utf-8")
+            config, actual_path = pipeline.load_clip_config(root, "clip_01")
+        self.assertEqual(config["hook_text"], "THAT REACTION WAS INSANE")
+        self.assertEqual(config["hook_duration"], 2.4)
+        self.assertEqual(config["hook_style"], "outline")
+        self.assertEqual(config["hook_accent"], "INSANE")
+        self.assertEqual(actual_path, config_path)
+
+    def test_load_clip_config_rejects_unknown_settings_and_bad_duration(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "clip.json"
+            path.write_text(json.dumps({"hook_text": "HELLO", "hook_colour": "red"}), encoding="utf-8")
+            with self.assertRaisesRegex(pipeline.PipelineError, "Unknown setting"):
+                pipeline.load_clip_config(root, "clip")
+            path.write_text(json.dumps({"hook_duration": 99}), encoding="utf-8")
+            with self.assertRaisesRegex(pipeline.PipelineError, "hook_duration"):
+                pipeline.load_clip_config(root, "clip")
+
+    def test_per_clip_hook_config_overrides_global_hook_in_dry_run(self):
+        from types import SimpleNamespace
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "clip_01.mp4"
+            source.write_bytes(b"synthetic")
+            configs = root / "clips"
+            configs.mkdir()
+            (configs / "clip_01.json").write_text(json.dumps({
+                "hook_text": "THIS REACTION CHAIN IS CRAZY",
+                "hook_duration": 2.5,
+                "hook_style": "outline",
+                "hook_accent": "CRAZY"
+            }), encoding="utf-8")
+            args = SimpleNamespace(
+                resume=False, size="1080x1920", layout="follow", split=0.4,
+                hook_text="DEFAULT SHARED HOOK", hook_duration=3.0, clip_config_dir=configs,
+                captions_dir=None, transcribe=False, transcription_language="en",
+                effects_dir=None, approved_edit_plan=None, smart_edit_analysis=False,
+                smart_edit_sample_fps=1.5, scan_events=False, scan_audio_levels=False,
+                allow_no_audio=False, visual_samples=2, visual_scan_fps=1.0,
+                editorial_intelligence=False, editorial_model="gemini-2.5-flash",
+            )
+            with patch.object(pipeline, "run_stage", return_value=False) as stage:
+                pipeline.process_clip(source, root / "out", None, args, dry_run=True)
+            hook_calls = [call.args for call in stage.call_args_list if call.args[0] == "hook_title"]
+        self.assertEqual(len(hook_calls), 1)
+        command = hook_calls[0][1]
+        self.assertIn("THIS REACTION CHAIN IS CRAZY", command)
+        self.assertIn("2.5", command)
+        self.assertIn("outline", command)
+        self.assertIn("CRAZY", command)
+        self.assertIn(str(configs / "clip_01.json"), hook_calls[0][3])
+
 if __name__ == "__main__":
     unittest.main()
