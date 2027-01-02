@@ -1,3 +1,10 @@
+# Local credentials — never commit keys or local secret stores
+.env
+.env.*
+!.env.example
+.secrets/
+secrets/
+
 # Python
 __pycache__/
 *.py[cod]
