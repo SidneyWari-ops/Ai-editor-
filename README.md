@@ -130,10 +130,10 @@ Install the Gemini SDK only when using model-powered clip discovery or multimoda
 
 ```powershell
 python -m pip install -r requirements-gemini.txt
-$env:GEMINI_API_KEY = "YOUR_KEY"
+.\set-gemini-key.bat
 ```
 
-Do not hard-code credentials or commit real API keys. Local batch editing and faster-whisper transcription do not require a Gemini key or the Gemini SDK.
+The helper opens a hidden PowerShell prompt and saves the key as the `GEMINI_API_KEY` Windows user environment variable. Fully close and reopen your terminal, editor, or Claude app after setting it. Never paste a real key into a script, README, `.env` file, or GitHub. Local batch editing and faster-whisper transcription do not require a Gemini key or the Gemini SDK.
 
 ## One-command pipeline
 
